@@ -98,6 +98,8 @@ function setup(opts) {
     }, 8000));
   }
   async function refreshWatchers() {
+    // Le istanze 2-4 di Maniac non fanno lavori automatici: la sorveglianza resta alla principale.
+    if (opts.extraInstance) return;
     let sources = [];
     try { sources = await call('sources.list', {}); } catch (_) { return; }
     const ids = new Set(sources.map(s => s.id));
