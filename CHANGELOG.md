@@ -3,6 +3,57 @@
 Tutte le versioni pubblicate di Maniac. L'app controlla questa lista dalla
 scheda **Info → Controlla aggiornamenti**.
 
+## 2.0.0 — 2026-12-17
+
+### Libreria
+- Nuova voce **Libreria** nella barra in alto: aggiungi le cartelle dei video
+  (con tutte le sottocartelle) e Maniac le cataloga, anche con decine di migliaia
+  di file. Riconosce le categorie e i performer dalle cartelle che hai già e usa
+  i riconoscimenti StashDB fatti dall'Organizer. Le cartelle restano sorvegliate:
+  i video nuovi, spostati o tolti compaiono da soli.
+- Ricerca per titolo, performer, studio, tag e cartella; filtri combinabili
+  (durata, risoluzione, peso, data di aggiunta, formato, anno, stato), 12
+  ordinamenti e raggruppamenti per categoria, performer, studio, cartella,
+  anno, risoluzione, durata e mese di aggiunta. Griglia, elenco e muro dei
+  performer.
+- Passando sopra la barra dell'anteprima il video scorre, anche per AVI, WMV e
+  FLV. La scheda del video mostra scena StashDB, performer, categorie e duplicati.
+- Tasto destro su un video: riproduci o metti in coda in uno dei 4 player, apri
+  la cartella, sposta, rinomina, converti, preferiti, elimina. Con **Seleziona**
+  si spuntano più video e si fanno le stesse cose su tutti insieme.
+- Gli spostamenti avvengono davvero nelle cartelle e si annullano subito.
+  L'eliminazione manda i file nel Cestino di Windows (o in una cartella
+  `.maniac-cestino` sui dischi che non ce l'hanno) e chiede sempre conferma.
+- **Rinomina dai dati**: il nome nasce da un modello (studio, data, titolo,
+  performer, anno, codice scena, categoria, risoluzione) e vale per i video
+  scelti, una cartella, quelli che vedi o tutta la Libreria. Anteprima prima di
+  confermare, nomi uguali risolti con (2), (3), annulla subito dopo.
+- **Converti in MP4** (H.264 + AAC): se basta si cambia solo il contenitore,
+  senza perdita; altrimenti si ricodifica con la scheda video (AMD), con il
+  processore come ripiego. Qualità, limite a 1080p o 720p, originale nel Cestino
+  o tenuto accanto; performer, categorie e preferiti passano al file nuovo.
+- **Cartelle nascoste**: nella sezione Cartelle, ora ad albero, una cartella si
+  nasconde dalla vista senza toglierla dal catalogo e si rimostra da "Nascoste".
+- Modalità TV con caratteri grandi e controller (A apri, B indietro, X
+  riproduci, Y menu del video, dorsali per le sezioni).
+
+### Stile
+- Un solo stile per tutta l'app: grigi neutri, meno linee e bordi, un solo
+  colore per ciò che è attivo, ombre solo su menu e finestre. Tema chiaro e
+  scuro dagli stessi colori.
+
+### Download
+- YouTube: yt-dlp usa Deno per i controlli del sito (scaricato da solo la prima
+  volta che serve).
+- Impostazioni → Downloader → **Accesso ai siti dentro Maniac**: Chrome non lascia
+  più leggere i suoi cookie, quindi ci si collega al sito una volta dentro Maniac
+  e i download da quel sito usano quell'accesso. Per X resta l'account X.
+
+### Sotto il cofano
+- Electron 45, finestra principale isolata (sandbox e regole di sicurezza dei
+  contenuti). Le istanze 2-4 usano lo stesso catalogo della Libreria ma non
+  sorvegliano le cartelle.
+
 ## 1.2.4 — 2026-11-28
 
 ### Fino a 4 istanze
