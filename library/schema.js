@@ -2,7 +2,7 @@
 // Schema del catalogo della Libreria. Ogni modifica incrementa VERSION e aggiunge
 // un passo in MIGRATIONS: i database esistenti si aggiornano all'avvio.
 
-const VERSION = 1;
+const VERSION = 2;
 
 const BASE = `
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
@@ -165,6 +165,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
 
 const MIGRATIONS = {
   // 1: schema iniziale (BASE)
+  // 2: cartelle nascoste dalla vista (l'elenco sta in meta.hiddenFolders)
+  2: `ALTER TABLE files ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+      CREATE INDEX IF NOT EXISTS files_hidden ON files(hidden) WHERE hidden = 1;`,
 };
 
 module.exports = { VERSION, BASE, MIGRATIONS };

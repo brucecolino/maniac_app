@@ -138,13 +138,73 @@ function open(params) {
     if (schema.MIGRATIONS[v]) db.exec(schema.MIGRATIONS[v]);
   }
   db.prepare("INSERT OR REPLACE INTO meta(key, value) VALUES('version', ?)").run(String(schema.VERSION));
+  hidden = null;
+  applyHidden();
   return { ok: true, version: schema.VERSION, files: db.prepare('SELECT COUNT(*) n FROM files WHERE missing=0').get().n };
+}
+
+// ─── cartelle nascoste ─────────────────────────────────────────────────
+// I file restano nel catalogo: spariscono solo da griglia, gruppi, ricerca e
+// conteggi. files.hidden si ricalcola dall'elenco dopo ogni scansione e spostamento.
+let hidden = null;
+function hiddenList() {
+  if (!hidden) {
+    const r = db.prepare("SELECT value FROM meta WHERE key = 'hiddenFolders'").get();
+    hidden = jparse(r && r.value, []).filter(h => h && h.sourceId);
+  }
+  return hidden;
+}
+const likePrefix = (folder) => folder.replace(/[!%_]/g, '!$&') + path.sep + '%';
+function hiddenSql(list) {
+  const parts = [], params = [];
+  for (const h of list) {
+    if (h.folder) { parts.push("(source_id = ? AND (folder = ? OR folder LIKE ? ESCAPE '!'))"); params.push(h.sourceId, h.folder, likePrefix(h.folder)); }
+    else { parts.push('(source_id = ?)'); params.push(h.sourceId); }
+  }
+  return { sql: parts.join(' OR '), params };
+}
+function applyHidden() {
+  const list = hiddenList();
+  if (!list.length) { db.prepare('UPDATE files SET hidden = 0 WHERE hidden <> 0').run(); return; }
+  const { sql, params } = hiddenSql(list);
+  db.prepare(`UPDATE files SET hidden = (CASE WHEN ${sql} THEN 1 ELSE 0 END) WHERE hidden <> (CASE WHEN ${sql} THEN 1 ELSE 0 END)`).run(...params, ...params);
+}
+const inside = (folder, parent) => !parent || folder === parent || folder.startsWith(parent + path.sep);
+// Aprendo proprio una cartella nascosta (dall'elenco "Nascoste") se ne vede il contenuto.
+function targetsHidden(fl) {
+  if (!fl.sourceId) return false;
+  return hiddenList().some(h => h.sourceId === +fl.sourceId && inside(fl.folder || '', h.folder));
+}
+function setHidden({ sourceId, folder = '', hidden: hide = true } = {}) {
+  sourceId = +sourceId;
+  folder = String(folder || '');
+  let list = hiddenList().filter(h => !(h.sourceId === sourceId && h.folder === folder));
+  // Nascondendo una cartella, le sue sottocartelle già nascoste non servono più nell'elenco.
+  if (hide) list = list.filter(h => !(h.sourceId === sourceId && h.folder !== folder && inside(h.folder, folder))).concat([{ sourceId, folder }]);
+  db.prepare("INSERT OR REPLACE INTO meta(key, value) VALUES('hiddenFolders', ?)").run(JSON.stringify(list));
+  hidden = list;
+  applyHidden();
+  emit('changed', { reason: 'hidden' });
+  return hiddenFolders();
+}
+function hiddenFolders() {
+  const sources = new Map(listSources().map(s => [s.id, s]));
+  return {
+    hidden: hiddenList().filter(h => sources.has(h.sourceId)).map(h => {
+      const s = sources.get(h.sourceId);
+      const n = h.folder
+        ? db.prepare("SELECT COUNT(*) n FROM files WHERE missing = 0 AND source_id = ? AND (folder = ? OR folder LIKE ? ESCAPE '!')").get(h.sourceId, h.folder, likePrefix(h.folder)).n
+        : s.files;
+      return { sourceId: h.sourceId, folder: h.folder, source: s.name, path: h.folder ? path.join(s.path, h.folder) : s.path, n };
+    }),
+  };
 }
 
 // ─── sorgenti ──────────────────────────────────────────────────────────
 function listSources() {
   return db.prepare(`SELECT s.id, s.path, s.name, s.roles, s.added_at, s.last_scan,
-      (SELECT COUNT(*) FROM files f WHERE f.source_id = s.id AND f.missing = 0) AS files
+      (SELECT COUNT(*) FROM files f WHERE f.source_id = s.id AND f.missing = 0) AS files,
+      (SELECT COUNT(*) FROM files f WHERE f.source_id = s.id AND f.missing = 0 AND f.hidden = 0) AS visible
     FROM sources s ORDER BY s.name COLLATE NOCASE`).all().map(s => ({ ...s, roles: jparse(s.roles, {}) }));
 }
 function addSource({ path: p, roles }) {
@@ -165,6 +225,9 @@ function removeSource({ id }) {
     db.prepare('DELETE FROM files WHERE source_id = ?').run(id);
     db.prepare('DELETE FROM categories WHERE source_id = ? AND id NOT IN (SELECT category_id FROM file_categories)').run(id);
     db.prepare('DELETE FROM sources WHERE id = ?').run(id);
+    const list = hiddenList().filter(h => h.sourceId !== +id);
+    db.prepare("INSERT OR REPLACE INTO meta(key, value) VALUES('hiddenFolders', ?)").run(JSON.stringify(list));
+    hidden = list;
   });
   return { ok: true };
 }
@@ -473,6 +536,7 @@ async function scan({ sourceId } = {}) {
       emit('scan', { sourceId: s.id, name: s.name, phase: 'done', stats });
     }
   } finally { busy.scan = null; }
+  applyHidden();
   emit('changed', { reason: 'scan' });
   probeMissing();
   return { results };
@@ -526,6 +590,7 @@ const DUR_RANGE = { lt10: [null, 599.99], '10to30': [600, 1799.99], '30to60': [1
 function buildWhere(fl) {
   const w = [], p = [];
   if (fl.collection === 'missing') w.push('f.missing = 1'); else w.push('f.missing = 0');
+  if (!fl.showHidden && !(fl.ids && fl.ids.length) && !targetsHidden(fl)) w.push('f.hidden = 0');
   if (fl.sourceId) { w.push('f.source_id = ?'); p.push(fl.sourceId); }
   if (fl.folder) { w.push("(f.folder = ? OR f.folder LIKE ? ESCAPE '!')"); p.push(fl.folder, fl.folder.replace(/[!%_]/g, '!$&') + path.sep + '%'); }
   if (fl.performerId) { w.push('f.id IN (SELECT fp.file_id FROM file_performers fp WHERE fp.performer_id = ?)'); p.push(fl.performerId); }
@@ -690,8 +755,8 @@ function groups({ filters = {}, by = 'category', limit = 300 } = {}) {
 
 // Valori disponibili per i filtri (estensioni presenti, anni).
 function filterOptions() {
-  const exts = db.prepare("SELECT ext, COUNT(*) n FROM files WHERE missing = 0 AND ext IS NOT NULL GROUP BY ext ORDER BY n DESC").all();
-  const years = db.prepare("SELECT substr(release_date, 1, 4) y, COUNT(*) n FROM files WHERE missing = 0 AND release_date IS NOT NULL AND release_date <> '' GROUP BY y ORDER BY y DESC").all();
+  const exts = db.prepare("SELECT ext, COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND ext IS NOT NULL GROUP BY ext ORDER BY n DESC").all();
+  const years = db.prepare("SELECT substr(release_date, 1, 4) y, COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND release_date IS NOT NULL AND release_date <> '' GROUP BY y ORDER BY y DESC").all();
   return { exts, years };
 }
 
@@ -705,33 +770,33 @@ function ids({ filters = {}, sort = {} } = {}) {
 function facets() {
   const count = (sql, ...p) => db.prepare(sql).get(...p).n;
   const collections = {
-    all: count('SELECT COUNT(*) n FROM files WHERE missing = 0'),
-    unsorted: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND unsorted = 1'),
-    unanalyzed: count("SELECT COUNT(*) n FROM files WHERE missing = 0 AND json_extract(stages, '$.vision') IS NULL"),
-    noPerformer: count('SELECT COUNT(*) n FROM files f WHERE missing = 0 AND NOT EXISTS (SELECT 1 FROM file_performers fp WHERE fp.file_id = f.id)'),
-    noCategory: count("SELECT COUNT(*) n FROM files f WHERE missing = 0 AND NOT EXISTS (SELECT 1 FROM file_categories fc WHERE fc.file_id = f.id AND fc.kind = 'primary')"),
-    duplicates: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND dup_group IS NOT NULL'),
-    recent: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND added_at >= ?', now() - 14 * 86400),
-    favorites: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND favorite = 1'),
-    identified: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND scene_id IS NOT NULL'),
-    suggested: count("SELECT COUNT(DISTINCT fc.file_id) n FROM file_categories fc JOIN files f ON f.id = fc.file_id WHERE f.missing = 0 AND fc.source NOT IN ('folder','user')"),
+    all: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0'),
+    unsorted: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND unsorted = 1'),
+    unanalyzed: count("SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND json_extract(stages, '$.vision') IS NULL"),
+    noPerformer: count('SELECT COUNT(*) n FROM files f WHERE missing = 0 AND hidden = 0 AND NOT EXISTS (SELECT 1 FROM file_performers fp WHERE fp.file_id = f.id)'),
+    noCategory: count("SELECT COUNT(*) n FROM files f WHERE missing = 0 AND hidden = 0 AND NOT EXISTS (SELECT 1 FROM file_categories fc WHERE fc.file_id = f.id AND fc.kind = 'primary')"),
+    duplicates: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND dup_group IS NOT NULL'),
+    recent: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND added_at >= ?', now() - 14 * 86400),
+    favorites: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND favorite = 1'),
+    identified: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND scene_id IS NOT NULL'),
+    suggested: count("SELECT COUNT(DISTINCT fc.file_id) n FROM file_categories fc JOIN files f ON f.id = fc.file_id WHERE f.missing = 0 AND f.hidden = 0 AND fc.source NOT IN ('folder','user')"),
     missing: count('SELECT COUNT(*) n FROM files WHERE missing = 1'),
   };
   const performers = db.prepare(`SELECT p.id, p.name, p.stash_id, p.image_url, p.folder, COUNT(fp.file_id) n
-      FROM performers p JOIN file_performers fp ON fp.performer_id = p.id JOIN files f ON f.id = fp.file_id AND f.missing = 0
+      FROM performers p JOIN file_performers fp ON fp.performer_id = p.id JOIN files f ON f.id = fp.file_id AND f.missing = 0 AND f.hidden = 0
       GROUP BY p.id ORDER BY n DESC, p.name COLLATE NOCASE`).all();
   const categories = db.prepare(`SELECT c.id, c.name, c.folder,
-      SUM(CASE WHEN fc.kind = 'primary' THEN 1 ELSE 0 END) n,
-      SUM(CASE WHEN fc.kind = 'complementary' THEN 1 ELSE 0 END) also
+      SUM(CASE WHEN fc.kind = 'primary' AND f.id IS NOT NULL THEN 1 ELSE 0 END) n,
+      SUM(CASE WHEN fc.kind = 'complementary' AND f.id IS NOT NULL THEN 1 ELSE 0 END) also
       FROM categories c LEFT JOIN file_categories fc ON fc.category_id = c.id
-      LEFT JOIN files f ON f.id = fc.file_id AND f.missing = 0
+      LEFT JOIN files f ON f.id = fc.file_id AND f.missing = 0 AND f.hidden = 0
       GROUP BY c.id ORDER BY c.name COLLATE NOCASE`).all();
   const tags = db.prepare(`SELECT t.id, t.label, t.color, COUNT(ft.file_id) n FROM tags t
-      JOIN file_tags ft ON ft.tag_id = t.id JOIN files f ON f.id = ft.file_id AND f.missing = 0
+      JOIN file_tags ft ON ft.tag_id = t.id JOIN files f ON f.id = ft.file_id AND f.missing = 0 AND f.hidden = 0
       GROUP BY t.id ORDER BY n DESC, t.label COLLATE NOCASE`).all();
-  const studios = db.prepare(`SELECT studio AS name, COUNT(*) n FROM files WHERE missing = 0 AND studio IS NOT NULL AND studio <> ''
+  const studios = db.prepare(`SELECT studio AS name, COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND studio IS NOT NULL AND studio <> ''
       GROUP BY studio ORDER BY n DESC LIMIT 300`).all();
-  return { sources: listSources(), collections, performers, categories, tags, studios };
+  return { sources: listSources(), collections, performers, categories, tags, studios, hidden: hiddenFolders().hidden };
 }
 
 function fileDetail({ id }) {
@@ -839,6 +904,7 @@ function relocate({ moves }) {
     }
   });
   refreshFts(touched);
+  applyHidden();
   emit('changed', { reason: 'relocate', ids: touched });
   return { ok: true, updated: touched.length };
 }
@@ -1136,7 +1202,319 @@ function trashed({ ids: list }) {
   return { ok: true };
 }
 
+// ─── rinomina dai dati del catalogo ─────────────────────────────────────
+// Il nome nuovo nasce da un modello con segnaposti ({studio}, {title}…); i
+// segnaposti vuoti spariscono insieme ai loro separatori. Non rinomina niente:
+// restituisce il piano, che il processo principale esegue con organizer.py
+// (istantanea per annullare) come uno spostamento nella stessa cartella.
+const RENAME_TOKENS = ['title', 'studio', 'date', 'year', 'performers', 'performer', 'code', 'category', 'res', 'name'];
+const WIN_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+function resLabelOf(h) {
+  if (!h) return '';
+  if (h >= 2000) return '4K';
+  if (h >= 1400) return '1440p';
+  if (h >= 1000) return '1080p';
+  if (h >= 700) return '720p';
+  if (h >= 470) return '480p';
+  return h + 'p';
+}
+
+function cleanFileTitle(name) {
+  return String(name || '').replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function tidyName(s) {
+  s = s.replace(/\[\s*[,;]?\s*\]|\(\s*[,;]?\s*\)|\{\s*\}/g, ' ');
+  s = s.replace(/\s*-\s*(?:-\s*)+/g, ' - ');
+  s = s.replace(/\s*,\s*(?:,\s*)+/g, ', ');
+  s = s.replace(/\s{2,}/g, ' ');
+  s = s.replace(/^[\s\-_.,·]+|[\s\-_,·]+$/g, '');
+  return s.trim();
+}
+
+function safeFileName(s, maxLen) {
+  s = String(s || '').normalize('NFC')
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/\s*:\s*/g, ' - ')
+    .replace(/[<>"/\\|?*]/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '');
+  if (s.length > maxLen) s = s.slice(0, maxLen).replace(/[\s\-_.,]+$/, '').trim();
+  if (WIN_RESERVED.test(s)) s = s + ' _';
+  return s;
+}
+
+function renderTemplate(template, data) {
+  const out = String(template || '').replace(/\{(\w+)\}/g, (m, k) => (RENAME_TOKENS.includes(k) ? (data[k] || '') : m));
+  return tidyName(out);
+}
+
+// Se il nome viene troppo lungo si accorcia il titolo (a parola intera), poi
+// l'elenco dei performer: le parentesi e il resto del modello restano interi.
+function fitName(template, data, maxLen) {
+  let name = safeFileName(renderTemplate(template, data), 1000);
+  if (name.length <= maxLen) return name;
+  const d = { ...data };
+  const over = name.length - maxLen;
+  if (d.title && d.title.length > 24) {
+    const cut = d.title.slice(0, Math.max(20, d.title.length - over - 1));
+    d.title = cut.replace(/\s+\S*$/, '').replace(/[\s,;\-]+$/, '') + '…';
+    name = safeFileName(renderTemplate(template, d), 1000);
+  }
+  if (name.length > maxLen && d.performers && d.performers.includes(',')) {
+    const list = data.performers.split(/,\s*/);
+    d.performers = list[0] + ' +' + (list.length - 1);
+    name = safeFileName(renderTemplate(template, d), 1000);
+  }
+  return name.length > maxLen ? safeFileName(name, maxLen) : name;
+}
+
+function renamePlan({ filters = {}, template = '{studio} - {date} - {title} [{performers}]', onlyIdentified = true, limit = 0 } = {}) {
+  const { where, params } = buildWhere(filters);
+  const rows = db.prepare(`SELECT f.id, f.path, f.name, f.ext, f.title, f.studio, f.release_date, f.scene_code, f.height,
+      (SELECT c.name FROM file_categories fc JOIN categories c ON c.id = fc.category_id
+        WHERE fc.file_id = f.id AND fc.kind = 'primary' ORDER BY fc.score DESC LIMIT 1) AS category
+      FROM files f WHERE ${where} ORDER BY f.folder COLLATE NOCASE, f.name COLLATE NOCASE`).all(...params);
+  const perfStmt = db.prepare(`SELECT p.name FROM file_performers fp JOIN performers p ON p.id = fp.performer_id
+      WHERE fp.file_id = ? ORDER BY CASE WHEN p.gender IN ('FEMALE','TRANSGENDER_FEMALE') THEN 0 WHEN p.gender IS NULL THEN 1 ELSE 2 END,
+        CASE fp.source WHEN 'stashdb' THEN 0 WHEN 'folder' THEN 1 ELSE 2 END, p.name`);
+  const taken = new Map();
+  const items = [], rest = [];
+  const ops = [];
+  const keep = (arr, it) => { if (!limit || arr.length < limit) arr.push(it); };
+  const counts = { ok: 0, same: 0, nodata: 0, clash: 0, total: rows.length };
+  for (const f of rows) {
+    const dir = path.dirname(f.path);
+    const ext = path.extname(f.path);
+    const oldBase = path.basename(f.path, ext);
+    if (onlyIdentified && !f.title) {
+      counts.nodata++;
+      keep(rest, { id: f.id, from: f.path, oldName: f.name, newName: f.name, status: 'nodata' });
+      continue;
+    }
+    const perfs = perfStmt.all(f.id).map(r => r.name);
+    const data = {
+      title: f.title || cleanFileTitle(f.name),
+      studio: f.studio || '',
+      date: f.release_date || '',
+      year: (f.release_date || '').slice(0, 4),
+      performers: perfs.length > 3 ? perfs.slice(0, 3).join(', ') + ' +' + (perfs.length - 3) : perfs.join(', '),
+      performer: perfs[0] || '',
+      code: f.scene_code || '',
+      category: f.category || '',
+      res: resLabelOf(f.height),
+      name: oldBase,
+    };
+    const maxLen = Math.max(40, Math.min(180, 245 - dir.length - ext.length));
+    let base = fitName(template, data, maxLen);
+    if (!base) {
+      counts.nodata++;
+      keep(rest, { id: f.id, from: f.path, oldName: f.name, newName: f.name, status: 'nodata' });
+      continue;
+    }
+    if (base.toLowerCase() === oldBase.toLowerCase()) {
+      counts.same++;
+      keep(rest, { id: f.id, from: f.path, oldName: f.name, newName: f.name, status: 'same' });
+      continue;
+    }
+    // Nome già usato (sul disco o da un altro file di questo piano): " (2)", " (3)"…
+    let cand = base, n = 1, clash = false;
+    for (;;) {
+      const to = path.join(dir, cand + ext);
+      const key = to.toLowerCase();
+      if (!taken.has(key) && (key === f.path.toLowerCase() || !fs.existsSync(to))) break;
+      n++; clash = true;
+      cand = base + ' (' + n + ')';
+    }
+    const to = path.join(dir, cand + ext);
+    taken.set(to.toLowerCase(), f.id);
+    counts.ok++;
+    if (clash) counts.clash++;
+    ops.push({ from: f.path, to });
+    keep(items, { id: f.id, from: f.path, to, oldName: f.name, newName: cand + ext, status: 'ok', clash });
+  }
+  // Le operazioni sono sempre tutte, anche quando l'elenco da mostrare è tagliato.
+  // Prima quelli da rinominare, poi gli altri.
+  const shown = limit ? items.concat(rest).slice(0, limit) : items.concat(rest);
+  return { items: shown, counts, ops, truncated: rows.length > shown.length };
+}
+
+// Cartelle della Libreria (con quanti video contengono, sottocartelle comprese).
+function folderList() {
+  const rows = db.prepare(`SELECT f.source_id, s.name AS source, s.path AS root, f.folder, COUNT(*) n, SUM(f.hidden = 0) nv FROM files f
+      JOIN sources s ON s.id = f.source_id WHERE f.missing = 0 GROUP BY f.source_id, f.folder`).all();
+  const hid = hiddenList();
+  const agg = new Map();
+  for (const r of rows) {
+    const parts = r.folder ? r.folder.split(path.sep) : [];
+    for (let i = 0; i <= parts.length; i++) {
+      const folder = parts.slice(0, i).join(path.sep);
+      const key = r.source_id + '|' + folder;
+      if (!agg.has(key)) agg.set(key, { sourceId: r.source_id, source: r.source, folder, path: folder ? path.join(r.root, folder) : r.root, n: 0, nv: 0,
+        hidden: hid.some(h => h.sourceId === r.source_id && inside(folder, h.folder)) });
+      const a = agg.get(key);
+      a.n += r.n; a.nv += r.nv;
+    }
+  }
+  return [...agg.values()].sort((a, b) => a.source.localeCompare(b.source) || a.folder.localeCompare(b.folder, undefined, { sensitivity: 'base' }));
+}
+
+// ─── conversione in MP4 (H.264 + AAC) ──────────────────────────────────
+// Se video e audio vanno già bene si cambia solo il contenitore (copia, senza
+// perdita, pochi secondi); altrimenti si ricodifica, con la scheda video AMD
+// (h264_amf) quando c'è e il processore (libx264) come ripiego.
+const OK_V = new Set(['h264']);
+const OK_A = new Set(['aac', 'mp3']);
+const QUALITY = { high: { crf: 18, qp: 20 }, normal: { crf: 21, qp: 23 }, small: { crf: 26, qp: 28 } };
+let convProc = null;
+let convCanceled = false;
+
+async function probeFile(p) {
+  const r = await runFfmpeg(['-hide_banner', '-i', p], 20000);
+  return parseProbe(r.stderr);
+}
+
+function convertMode(info, ext, opts) {
+  const downscale = opts.maxHeight && info.height && info.height > opts.maxHeight;
+  const vOk = OK_V.has(info.vcodec) && !downscale && !opts.reencode;
+  const aOk = !info.acodec || OK_A.has(info.acodec);
+  if (vOk && aOk && (ext === '.mp4' || ext === '.m4v')) return 'skip';
+  if (vOk && aOk) return 'remux';
+  if (vOk) return 'audio';
+  return 'video';
+}
+
+async function convertInfo({ ids = [], opts = {} } = {}) {
+  const out = [];
+  for (const id of ids) {
+    const f = db.prepare('SELECT id, path, name, ext, size, vcodec, acodec, height, duration FROM files WHERE id = ?').get(id);
+    if (!f) continue;
+    let info = { vcodec: f.vcodec, acodec: f.acodec, height: f.height, duration: f.duration };
+    if (!info.vcodec && fs.existsSync(f.path)) info = { ...info, ...(await probeFile(f.path)) };
+    out.push({ id: f.id, name: f.name, size: f.size, ...info, mode: info.vcodec ? convertMode(info, (f.ext || '').toLowerCase(), opts) : 'video' });
+  }
+  return { items: out };
+}
+
+function convertTarget(src, keepOriginal) {
+  const dir = path.dirname(src), base = path.basename(src, path.extname(src));
+  let to = path.join(dir, base + '.mp4');
+  const same = to.toLowerCase() === src.toLowerCase();
+  if ((same && keepOriginal) || (!same && fs.existsSync(to))) {
+    let n = 1;
+    do { to = path.join(dir, base + (n === 1 ? ' (convertito)' : ' (convertito ' + n + ')') + '.mp4'); n++; } while (fs.existsSync(to));
+  }
+  return to;
+}
+
+async function convertRun({ id, opts = {} } = {}) {
+  const f = db.prepare('SELECT id, path, name, ext, duration FROM files WHERE id = ?').get(id);
+  if (!f || !fs.existsSync(f.path)) return { ok: false, error: 'file non trovato' };
+  const info = await probeFile(f.path);
+  if (!info.vcodec) return { ok: false, error: 'nessuna traccia video leggibile' };
+  const mode = convertMode(info, (f.ext || '').toLowerCase(), opts);
+  if (mode === 'skip') return { ok: true, skipped: true };
+  const final = convertTarget(f.path, !!opts.keepOriginal);
+  const tmp = final + '.maniac-conv.part';
+  const q = QUALITY[opts.quality] || QUALITY.normal;
+  const dur = info.duration || f.duration || 0;
+  const vf = opts.maxHeight && info.height > opts.maxHeight ? ['-vf', `scale=-2:${opts.maxHeight}`] : [];
+  const audio = !info.acodec ? [] : OK_A.has(info.acodec) && mode !== 'video' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'];
+  const base = ['-hide_banner', '-y', '-i', f.path, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '0'];
+  const tail = [...audio, '-movflags', '+faststart', '-max_muxing_queue_size', '2048', '-f', 'mp4', tmp];
+  const attempts = [];
+  if (mode === 'remux' || mode === 'audio') attempts.push({ enc: 'copia', args: [...base, '-c:v', 'copy', ...tail] });
+  else {
+    if (opts.gpu !== false) attempts.push({ enc: 'scheda video', args: [...base, ...vf, '-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp',
+      '-qp_i', String(q.qp - 2), '-qp_p', String(q.qp), '-qp_b', String(q.qp + 2), '-pix_fmt', 'yuv420p', ...tail] });
+    attempts.push({ enc: 'processore', args: [...base, ...vf, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(q.crf), '-pix_fmt', 'yuv420p', ...tail] });
+  }
+  convCanceled = false;
+  let last = '';
+  for (const a of attempts) {
+    const code = await new Promise((resolve) => {
+      let p;
+      try { p = spawn(cfg.ffmpeg, a.args, { windowsHide: true }); } catch (e) { last = e.message; return resolve(-1); }
+      convProc = p;
+      let err = '', lastPct = -1;
+      p.stderr.on('data', (d) => {
+        const t = d.toString();
+        err = (err + t).slice(-4000);
+        const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);
+        if (m && dur > 0) {
+          const pct = Math.min(99, Math.floor(((+m[1] * 3600 + +m[2] * 60 + +m[3]) / dur) * 100));
+          if (pct !== lastPct) { lastPct = pct; emit('convert', { id, pct, enc: a.enc }); }
+        }
+      });
+      p.on('error', (e) => { last = e.message; resolve(-1); });
+      p.on('close', (c) => { convProc = null; if (c !== 0) last = err.split(/\r?\n/).filter(Boolean).slice(-1)[0] || ('ffmpeg ' + c); resolve(c); });
+    });
+    if (code === 0 && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) return { ok: true, tmp, final, src: f.path, mode, enc: a.enc };
+    try { fs.unlinkSync(tmp); } catch (_) {}
+    if (convCanceled) return { ok: false, canceled: true, error: 'fermata' };
+  }
+  return { ok: false, error: last || 'conversione non riuscita' };
+}
+
+function convertCancel() {
+  convCanceled = true;
+  if (convProc) { try { convProc.kill(); } catch (_) {} }
+  return { ok: true };
+}
+
+// Dopo la conversione: il file nuovo prende il posto del vecchio nel catalogo
+// (performer, categorie, tag, scena restano), oppure ne diventa una copia.
+async function convertDone({ id, tmp, final, originalGone } = {}) {
+  if (!fs.existsSync(tmp)) return { ok: false, error: 'file convertito sparito' };
+  if (fs.existsSync(final)) throw new Error('esiste già ' + path.basename(final));
+  fs.renameSync(tmp, final);
+  const st = fs.statSync(final);
+  let hash = null;
+  try { hash = await oshash(final, st.size); } catch (_) {}
+  const info = await probeFile(final);
+  const orig = db.prepare('SELECT * FROM files WHERE id = ?').get(id);
+  if (!orig) return { ok: true, path: final };
+  const name = path.basename(final), ext = '.mp4';
+  const rel = orig.rel ? path.join(path.dirname(orig.rel), name) : name;
+  let newId = id;
+  tx(() => {
+    if (originalGone) {
+      db.prepare(`UPDATE files SET path=?, rel=?, name=?, ext=?, size=?, mtime=?, oshash=?, phash=NULL, thumb=0,
+          duration=COALESCE(?, duration), width=COALESCE(?, width), height=COALESCE(?, height), vcodec=?, acodec=?, missing=0, seen_at=? WHERE id=?`)
+        .run(final, rel, name, ext, st.size, st.mtimeMs / 1000, hash, info.duration || null, info.width || null, info.height || null,
+          info.vcodec || null, info.acodec || null, now(), id);
+    } else {
+      const cols = ['source_id', 'folder', 'role', 'ctx_category', 'perf_folder', 'unsorted', 'title', 'studio', 'release_date',
+        'scene_id', 'scene_code', 'favorite', 'rating', 'stages', 'added_at'];
+      const r = db.prepare(`INSERT INTO files(path, rel, name, ext, size, mtime, oshash, duration, width, height, vcodec, acodec, seen_at, ${cols.join(', ')})
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?, ${cols.map(() => '?').join(', ')})`)
+        .run(final, rel, name, ext, st.size, st.mtimeMs / 1000, hash, info.duration || orig.duration, info.width || null, info.height || null,
+          info.vcodec || null, info.acodec || null, now(), ...cols.map(c => (c === 'added_at' ? now() : orig[c])));
+      newId = Number(r.lastInsertRowid);
+      db.prepare('INSERT OR IGNORE INTO file_performers(file_id, performer_id, source, conf, score) SELECT ?, performer_id, source, conf, score FROM file_performers WHERE file_id = ?').run(newId, id);
+      db.prepare('INSERT OR IGNORE INTO file_categories(file_id, category_id, kind, conf, score, source, reason) SELECT ?, category_id, kind, conf, score, source, reason FROM file_categories WHERE file_id = ?').run(newId, id);
+      db.prepare('INSERT OR IGNORE INTO file_tags(file_id, tag_id, source) SELECT ?, tag_id, source FROM file_tags WHERE file_id = ?').run(newId, id);
+    }
+  });
+  refreshFts([newId]);
+  markDuplicates();
+  applyHidden();
+  emit('changed', { reason: 'convert', ids: [newId] });
+  return { ok: true, id: newId, path: final };
+}
+
 const METHODS = {
+  renamePlan,
+  folderList,
+  setHidden,
+  hiddenFolders,
+  convertInfo,
+  convertRun,
+  convertCancel,
+  convertDone,
   groups,
   filterOptions,
   pathsFor,

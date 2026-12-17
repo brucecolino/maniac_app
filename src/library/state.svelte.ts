@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import * as api from './api';
 import type { Facets, FileRow, Filters, Sort } from './api';
@@ -10,7 +11,9 @@ export type Dialog =
   | { kind: 'osk' }
   | { kind: 'help' }
   | { kind: 'roles'; sourceId: number }
-  | { kind: 'trash'; ids: number[] };
+  | { kind: 'trash'; ids: number[] }
+  | { kind: 'rename'; ids: number[]; scope?: 'ids' | 'folder' | 'view' | 'all'; sourceId?: number; folder?: string }
+  | { kind: 'convert'; ids: number[] };
 
 export interface Menu { x: number; y: number; ids: number[]; id: number }
 
@@ -36,6 +39,8 @@ export const ui = $state({
   jobs: {} as Record<string, Job>,
   toasts: [] as Toast[],
   tick: 0,
+  // Cresce a ogni ricarica della vista (filtri, catalogo cambiato): i gruppi la seguono.
+  rev: 0,
   error: '',
   selectMode: false,
   menu: null as Menu | null,
@@ -107,6 +112,7 @@ export function reload(keepScroll = false) {
   pages.clear();
   loadingPages.clear();
   ui.loading = true;
+  ui.rev = untrack(() => ui.rev) + 1;
   const g = generation;
   return api.query(currentFilters(), ui.sort, 0, PAGE).then((r) => {
     if (g !== generation) return;

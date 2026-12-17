@@ -85,6 +85,15 @@ Everything is a single HTML file with one `<script>` block (~9k lines of JS).
 - ML weights (`yolov8n.pt`, `resnet18_places365.pth.tar`) live in `models/ml/` and are lazy-downloaded by `analyze.py` on first use.
 - External binaries in `tools/` (`ffmpeg`, `exiftool`, `mediainfo`) are bundled as `extraResources`; `bootstrap.py probe_external_tools()` resolves them.
 
+### Libreria video (v2)
+
+- UI in Svelte 5 under `src/library/`, built by Vite into `src/library-dist/` (gitignored: `npm run build:library`, check with `npm run check:library`). IPC params must be plain JSON: Svelte proxies can't be structured-cloned (`ids.map(Number)`, `JSON.parse(JSON.stringify(...))`).
+- `library/service.js` runs in a utilityProcess and is the only writer of `userData/library/library.sqlite` (identity = OSHASH, bit-exact with Stash). `library/ipc.js` forwards `library:call` for the methods in `PUBLIC`; schema changes bump `VERSION` in `library/schema.js` and add a `MIGRATIONS` step.
+- Moves and renames never touch files in the service: `renamePlan` only computes `{from,to}`; `library:move` runs `organizer.py execute` (snapshot for undo) then `relocate`. Delete is always recoverable (`shell.trashItem`, or `.maniac-cestino` on disks without a Recycle Bin).
+- Convert (`library:convert`): one file at a time, remux when H.264 + AAC/MP3, else `h264_amf` with `libx264` fallback, output to `*.maniac-conv.part` then renamed; `convertDone` keeps the same row (performers, categories, tags) when the original went to the trash.
+- Hidden folders: list in `meta.hiddenFolders`, materialised in `files.hidden` by `applyHidden()` after scans, relocations and conversions. `buildWhere` excludes them unless the filter targets that folder or passes explicit `ids`.
+- Extra instances (2-4) share the catalog but don't watch folders (`extraInstance`).
+
 ### Library organizer (performer + category)
 
 - `python/library_organizer.py`: `detect` assigns a role to every top-level folder (`category`, `category_performers`, `performers`, `unsorted`, `ignore`); `analyze` streams JSONL and ends with `{type:"done", items, summary, targets}`. It never moves files: the renderer sends the approved ops to `organizer:execute`, which writes the undo snapshot.

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { ui, selection, findRow } from '../state.svelte';
-  import { sendToPlayer, queueToPlayer, reveal, askMove, askTrash, setFavorite } from '../actions';
+  import { sendToPlayer, queueToPlayer, reveal, askMove, askTrash, askRename, askConvert, setFavorite } from '../actions';
   import { focusFirst } from '../nav';
 
   let { onPlayed }: { onPlayed: () => void } = $props();
@@ -55,6 +55,8 @@
     <button data-nav onclick={() => run((_, id) => reveal(id))}>Apri la cartella del file</button>
   {/if}
   <button data-nav onclick={() => run((ids) => askMove(ids))}>{many ? `Sposta ${m.ids.length} video…` : 'Sposta…'}</button>
+  <button data-nav onclick={() => run((ids) => askRename(ids))}>{many ? `Rinomina ${m.ids.length} video…` : 'Rinomina dai dati…'}</button>
+  <button data-nav onclick={() => run((ids) => askConvert(ids))}>{many ? `Converti ${m.ids.length} video in MP4…` : 'Converti in MP4…'}</button>
   <button data-nav onclick={() => run((ids) => setFavorite(ids, !fav || ids.length > 1))}>{many ? 'Aggiungi ai preferiti' : fav ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}</button>
   {#if !ui.selectMode}
     <button data-nav onclick={() => run((_, id) => { ui.selectMode = true; selection.add(id); })}>Seleziona più video</button>

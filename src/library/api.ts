@@ -39,7 +39,7 @@ export interface FileDetail extends FileRow {
   play_count: number;
 }
 
-export interface Source { id: number; path: string; name: string; roles: Record<string, string>; last_scan: number | null; files: number }
+export interface Source { id: number; path: string; name: string; roles: Record<string, string>; last_scan: number | null; files: number; visible?: number }
 export interface Facets {
   sources: Source[];
   collections: Record<string, number>;
@@ -47,7 +47,11 @@ export interface Facets {
   categories: { id: number; name: string; folder: string | null; n: number; also: number }[];
   tags: { id: number; label: string; color: string | null; n: number }[];
   studios: { name: string; n: number }[];
+  hidden?: HiddenFolder[];
 }
+
+export interface HiddenFolder { sourceId: number; folder: string; source: string; path: string; n: number }
+export interface FolderNode { sourceId: number; source: string; folder: string; path: string; n: number; nv: number; hidden: boolean }
 
 export interface Filters {
   q?: string;
@@ -98,6 +102,8 @@ interface LibraryBridge {
   cancelMove(): Promise<any>;
   trash(ids: number[]): Promise<{ ok: boolean; trashed: number; recycled: number; ownTrash: number; failed: { id: number; name: string; error: string }[]; undo: string | null }>;
   untrash(token: string): Promise<{ ok: boolean; restored?: number; error?: string }>;
+  convert(ids: number[], opts: Record<string, unknown>): Promise<{ ok: boolean; converted: number; skipped: number; failed: { id: number; name: string; error: string }[]; recycled: number; ownTrash: number; undo: string | null; error?: string }>;
+  convertCancel(): Promise<any>;
   onEvent(cb: (msg: { event: string; data: any }) => void): () => void;
   onMove(cb: (msg: any) => void): () => void;
 }

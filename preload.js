@@ -311,6 +311,8 @@ contextBridge.exposeInMainWorld('maniac', {
     cancelMove: () => ipcRenderer.invoke('library:cancelMove'),
     trash:      (ids) => ipcRenderer.invoke('library:trash', { ids }),
     untrash:    (token) => ipcRenderer.invoke('library:untrash', token),
+    convert:    (ids, opts) => ipcRenderer.invoke('library:convert', { ids, opts }),
+    convertCancel: () => ipcRenderer.invoke('library:convertCancel'),
     onEvent: (cb) => {
       const h = (_e, msg) => cb(msg);
       ipcRenderer.on('library:event', h);

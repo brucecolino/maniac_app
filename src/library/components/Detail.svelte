@@ -4,7 +4,7 @@
   import type { FileDetail, FileRow } from '../api';
   import { ui, toast, refreshFacets, patchRow, setFilters, reloadSoon } from '../state.svelte';
   import { focusFirst } from '../nav';
-  import { askTrash } from '../actions';
+  import { askTrash, askRename, askConvert } from '../actions';
   import Scrub from './Scrub.svelte';
 
   let { id, onPlay }: { id: number; onPlay: (row: FileRow, playerId?: number) => void } = $props();
@@ -96,6 +96,8 @@
         <button class="l-btn" data-nav class:on={!!d.favorite} onclick={fav}>{d.favorite ? '★' : '☆'}</button>
         <button class="l-btn" data-nav onclick={() => d && (ui.dialog = { kind: 'move', ids: [d.id] })}>Sposta…</button>
         <button class="l-btn ghost" data-nav onclick={() => d && api.bridge().reveal(d.path)}>Apri cartella</button>
+        <button class="l-btn ghost" data-nav onclick={() => d && askRename([d.id])}>Rinomina…</button>
+        <button class="l-btn ghost" data-nav onclick={() => d && askConvert([d.id])}>Converti in MP4…</button>
         <button class="l-btn ghost bad" data-nav onclick={() => d && askTrash([d.id])}>Elimina…</button>
       </div>
 

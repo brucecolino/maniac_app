@@ -4,7 +4,7 @@
   import type { FileRow } from './api';
   import { ui, selection, reload, refreshFacets, persistUi, setSort, setJob, patchRow, toast, reloadSoon, findRow, selectAll, type GroupBy } from './state.svelte';
   import { move, focusFirst, activeLayer, startGamepad, pressShortcut, type PadButton } from './nav';
-  import { openMenu, askMove, askTrash, sendToPlayer, setFavorite } from './actions';
+  import { openMenu, askMove, askTrash, askRename, askConvert, sendToPlayer, setFavorite } from './actions';
   import { chips } from './filters';
   import Sidebar from './components/Sidebar.svelte';
   import Grid from './components/Grid.svelte';
@@ -12,6 +12,8 @@
   import Detail from './components/Detail.svelte';
   import MoveDialog from './components/MoveDialog.svelte';
   import TrashDialog from './components/TrashDialog.svelte';
+  import RenameDialog from './components/RenameDialog.svelte';
+  import ConvertDialog from './components/ConvertDialog.svelte';
   import RolesDialog from './components/RolesDialog.svelte';
   import ContextMenu from './components/ContextMenu.svelte';
   import FilterPanel from './components/FilterPanel.svelte';
@@ -217,6 +219,16 @@
         }
       } else if (event === 'probe') {
         setJob('probe', { label: 'Leggo durata e risoluzione', done: data.done, total: data.total, finished: !!data.finished, text: data.finished ? 'fatto' : '' });
+      } else if (event === 'convertJob') {
+        if (data.finished) {
+          const t = `${data.converted ?? 0} convertiti${data.skipped ? ` · ${data.skipped} già a posto` : ''}${data.failed?.length ? ` · ${data.failed.length} non riusciti` : ''}${data.stopped ? ' · fermata' : ''}`;
+          setJob('convert', { label: 'Conversione', text: t, done: data.converted ?? 0, finished: true, error: undefined });
+        } else {
+          setJob('convert', { label: 'Conversione', text: data.name, done: data.index - 1, total: data.total, finished: false });
+        }
+      } else if (event === 'convert') {
+        const j = ui.jobs.convert;
+        if (j && !j.finished) setJob('convert', { text: `${(j.text || '').replace(/ · \d+%.*$/, '')} · ${data.pct}% (${data.enc})` });
       } else if (event === 'changed') {
         refreshFacets();
         reloadSoon(300);
@@ -228,7 +240,7 @@
       }
     });
     const offMove = b.onMove((m) => {
-      if (m.type === 'progress') setJob('move', { label: 'Spostamento', done: m.current, total: m.total, text: m.file, finished: false });
+      if (m.type === 'progress') setJob('move', { label: ui.jobs.move?.label || 'Spostamento', done: m.current, total: m.total, text: m.file, finished: false });
     });
     const offPad = startGamepad(onPad, () => ui.open || padDrivesPlayer);
     window.addEventListener('keydown', onKey, true);
@@ -325,12 +337,15 @@
                   {/if}
                 </span>
                 <button class="l-btn" data-nav onclick={() => askMove([...selection])}>Sposta…</button>
+                <button class="l-btn" data-nav onclick={() => askRename([...selection])}>Rinomina…</button>
+                <button class="l-btn" data-nav onclick={() => askConvert([...selection])}>Converti…</button>
                 <button class="l-btn" data-nav onclick={() => setFavorite([...selection], true).then(() => toast('Aggiunti ai preferiti'))}>Preferiti</button>
                 <button class="l-btn bad" data-nav onclick={() => askTrash([...selection])}>Elimina…</button>
                 <button class="l-btn ghost" data-nav onclick={() => selection.clear()}>Deseleziona</button>
               {/if}
               <button class="l-btn primary" data-nav onclick={exitSelect}>Fine</button>
             {:else}
+              <button class="l-btn ghost" data-nav onclick={() => askRename([], 'view')} disabled={!ui.total} title="Rinomina tutti i video che vedi, una cartella o tutta la Libreria">Rinomina…</button>
               <button class="l-btn" data-nav onclick={toggleSelect} disabled={!ui.total} title="Modalità selezione: il clic spunta i video">Seleziona</button>
             {/if}
           </div>
@@ -354,6 +369,7 @@
             <span class="job-label">{j.label}</span>
             {#if j.total}<span class="job-bar"><i style:width={`${Math.min(100, ((j.done || 0) / j.total) * 100)}%`}></i></span>{/if}
             <span class="job-text">{j.error || j.text || ''}{#if j.total && !j.finished} · {j.done || 0}/{j.total}{/if}</span>
+            {#if j.id === 'convert' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().convertCancel()}>Ferma</button>{/if}
           </div>
         {/each}
         {#if scanning}<span class="l-muted">La Libreria resta utilizzabile durante la scansione.</span>{/if}
@@ -362,6 +378,8 @@
 
     {#if ui.dialog?.kind === 'move'}<MoveDialog ids={ui.dialog.ids} />{/if}
     {#if ui.dialog?.kind === 'trash'}<TrashDialog ids={ui.dialog.ids} />{/if}
+    {#if ui.dialog?.kind === 'rename'}<RenameDialog ids={ui.dialog.ids} scope={ui.dialog.scope} sourceId={ui.dialog.sourceId ?? null} folder={ui.dialog.folder || ''} />{/if}
+    {#if ui.dialog?.kind === 'convert'}<ConvertDialog ids={ui.dialog.ids} />{/if}
     {#if ui.dialog?.kind === 'roles'}<RolesDialog sourceId={ui.dialog.sourceId} onSaved={(id) => scan(id)} />{/if}
     {#if ui.dialog?.kind === 'osk'}<Osk />{/if}
     {#if ui.dialog?.kind === 'help'}<Help />{/if}

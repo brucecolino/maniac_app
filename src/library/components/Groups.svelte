@@ -65,7 +65,7 @@
   // Ricarica quando cambiano raggruppamento, filtri, ricerca, ordinamento o il catalogo.
   let lastSig = '';
   $effect(() => {
-    const sig = JSON.stringify([ui.groupBy, ui.filters, ui.q, ui.sort]);
+    const sig = JSON.stringify([ui.groupBy, ui.filters, ui.q, ui.sort, ui.rev]);
     void ui.tick;
     if (sig !== lastSig) { lastSig = sig; load(); }
   });

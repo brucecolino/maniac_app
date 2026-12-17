@@ -49,7 +49,10 @@ export function chips(f: Filters, fc: Facets | null): Chip[] {
   const out: Chip[] = [];
   const any = f as any;
   if (f.collection && COLLECTIONS[f.collection]) out.push({ label: COLLECTIONS[f.collection], remove: without('collection') });
-  if (f.sourceId) out.push({ label: fc?.sources.find(s => s.id === f.sourceId)?.name || 'Cartella', remove: without('sourceId', 'folder', 'topFolder' as any) });
+  if (f.sourceId) {
+    const name = fc?.sources.find(s => s.id === f.sourceId)?.name || 'Cartella';
+    out.push({ label: f.folder ? `${name} › ${f.folder.split(/[\\/]/).join(' › ')}` : name, remove: without('sourceId', 'folder', 'topFolder' as any) });
+  }
   if (any.topFolder != null) out.push({ label: '› ' + (any.topFolder || '(radice)'), remove: without('topFolder' as any) });
   if (f.performerId) out.push({ label: fc?.performers.find(p => p.id === f.performerId)?.name || 'Performer', remove: without('performerId') });
   if (f.categoryId) out.push({ label: (fc?.categories.find(c => c.id === f.categoryId)?.name || 'Categoria') + (f.categoryKind === 'complementary' ? ' (anche)' : ''), remove: without('categoryId', 'categoryKind') });

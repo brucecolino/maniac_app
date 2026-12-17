@@ -46,6 +46,16 @@ export function askTrash(ids: number[]) {
   if (ids.length) ui.dialog = { kind: 'trash', ids };
 }
 
+export function askRename(ids: number[], scope?: 'ids' | 'folder' | 'view' | 'all', where?: { sourceId: number; folder?: string }) {
+  ui.menu = null;
+  ui.dialog = { kind: 'rename', ids: ids.map(Number), scope: scope || (ids.length ? 'ids' : 'view'), sourceId: where?.sourceId, folder: where?.folder };
+}
+
+export function askConvert(ids: number[]) {
+  ui.menu = null;
+  if (ids.length) ui.dialog = { kind: 'convert', ids: ids.map(Number) };
+}
+
 export async function trash(ids: number[]) {
   // Copia semplice: un array reattivo di Svelte non passa tra i processi.
   ids = ids.map(Number);

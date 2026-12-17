@@ -18,7 +18,7 @@ function registerSchemes() {
 
 // Metodi del servizio che il renderer può chiamare direttamente.
 const PUBLIC = new Set(['sources.list', 'sources.remove', 'sources.setRoles', 'scan', 'query', 'ids', 'facets',
-  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'feedback', 'importLegacy']);
+  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'renamePlan', 'folderList', 'convertInfo', 'setHidden', 'hiddenFolders', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'feedback', 'importLegacy']);
 
 function setup(opts) {
   const { getWindow, resBase, streamWorker, snapshotsDir, writeJsonTemp } = opts;
@@ -200,11 +200,13 @@ function setup(opts) {
     const snap = snapshot || lastMoves[lastMoves.length - 1];
     if (!snap || !fs.existsSync(snap)) return { ok: false, error: 'niente da annullare' };
     const ops = readSnapshot(snap);
+    // Solo i file che sono davvero ancora al posto nuovo tornano indietro.
+    const todo = ops.filter(o => fs.existsSync(o.to) && !fs.existsSync(o.from));
     const r = await runOrganizer(['restore', '--snapshot', snap], 'lib_undo_' + Date.now());
-    const back = ops.filter(o => fs.existsSync(o.from)).map(o => ({ from: o.to, to: o.from }));
+    const back = todo.filter(o => fs.existsSync(o.from) && !fs.existsSync(o.to)).map(o => ({ from: o.to, to: o.from }));
     if (back.length) await call('relocate', { moves: back });
     const i = lastMoves.indexOf(snap); if (i >= 0) lastMoves.splice(i, 1);
-    return { ok: !!r.ok, restored: back.length };
+    return { ok: !!r.ok, restored: back.length, error: !back.length && ops.length ? 'i file non sono più dove li avevo messi' : undefined };
   });
 
   // ── eliminazione: sempre recuperabile ────────────────────────────────
@@ -217,6 +219,17 @@ function setup(opts) {
     try { return !!root && fs.existsSync(path.join(root, '$RECYCLE.BIN')); } catch (_) { return false; }
   };
   const lastTrash = [];
+  // Manda un file nel Cestino di Windows, o nel cestino di Maniac se il disco non ce l'ha.
+  // Restituisce lo spostamento da annullare nel secondo caso.
+  async function trashOne(it) {
+    if (hasRecycleBin(it.path)) { await shell.trashItem(it.path); return { recycled: true }; }
+    if (!it.source) throw new Error('cartella della Libreria sconosciuta');
+    const dest = path.join(it.source, TRASH_DIR, it.rel || it.name);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    if (fs.existsSync(dest)) throw new Error('già presente nel cestino di Maniac');
+    fs.renameSync(it.path, dest);
+    return { own: { id: it.id, from: dest, to: it.path } };
+  }
 
   ipcMain.handle('library:trash', async (_e, { ids } = {}) => {
     const items = await call('pathsFor', { ids: ids || [] });
@@ -225,17 +238,9 @@ function setup(opts) {
     for (const it of items) {
       if (!fs.existsSync(it.path)) { done.push(it.id); continue; }
       try {
-        if (hasRecycleBin(it.path)) {
-          await shell.trashItem(it.path);
-          recycled++;
-        } else {
-          if (!it.source) throw new Error('cartella della Libreria sconosciuta');
-          const dest = path.join(it.source, TRASH_DIR, it.rel || it.name);
-          fs.mkdirSync(path.dirname(dest), { recursive: true });
-          if (fs.existsSync(dest)) throw new Error('già presente nel cestino di Maniac');
-          fs.renameSync(it.path, dest);
-          own.push({ id: it.id, from: dest, to: it.path });
-        }
+        const r = await trashOne(it);
+        if (r.recycled) recycled++;
+        if (r.own) own.push(r.own);
         done.push(it.id);
       } catch (e) {
         failed.push({ id: it.id, name: it.name, error: e.message });
@@ -266,6 +271,60 @@ function setup(opts) {
     lastTrash.splice(i, 1);
     if (back.length) await call('relocate', { moves: back });
     return { ok: true, restored: back.length };
+  });
+
+  // ── conversione in MP4, un video alla volta ─────────────────────────
+  let convState = null;
+  ipcMain.handle('library:convert', async (_e, { ids, opts } = {}) => {
+    if (convState) return { ok: false, error: 'c\'è già una conversione in corso' };
+    const list = (ids || []).map(Number).filter(Boolean);
+    const o = { quality: 'normal', maxHeight: 0, gpu: true, keepOriginal: false, ...(opts || {}) };
+    convState = { stop: false };
+    const res = { converted: 0, skipped: 0, failed: [], recycled: 0, own: [] };
+    const progress = (d) => send('library:event', { event: 'convertJob', data: d });
+    try {
+      for (let i = 0; i < list.length && !convState.stop; i++) {
+        const id = list[i];
+        const [it] = await call('pathsFor', { ids: [id] });
+        progress({ index: i + 1, total: list.length, name: it ? it.name : '', pct: 0 });
+        const r = await call('convertRun', { id, opts: o });
+        if (r.canceled) break;
+        if (r.skipped) { res.skipped++; continue; }
+        if (!r.ok) { res.failed.push({ id, name: it ? it.name : String(id), error: r.error }); continue; }
+        let gone = false;
+        if (!o.keepOriginal && it) {
+          try {
+            const t = await trashOne(it);
+            if (t.recycled) res.recycled++;
+            if (t.own) res.own.push(t.own);
+            gone = true;
+          } catch (e) {
+            res.failed.push({ id, name: it.name, error: 'convertito, ma l\'originale non va nel Cestino: ' + e.message });
+          }
+        }
+        try {
+          await call('convertDone', { id, tmp: r.tmp, final: r.final, originalGone: gone });
+          res.converted++;
+        } catch (e) {
+          res.failed.push({ id, name: it ? it.name : String(id), error: e.message });
+        }
+      }
+    } finally {
+      const stopped = convState.stop;
+      convState = null;
+      progress({ finished: true, stopped, ...res, own: undefined });
+    }
+    let undo = null;
+    if (res.own.length) {
+      undo = 'trash_' + Date.now();
+      lastTrash.push({ token: undo, moves: res.own });
+    }
+    return { ok: res.failed.length === 0, converted: res.converted, skipped: res.skipped, failed: res.failed, recycled: res.recycled, ownTrash: res.own.length, undo };
+  });
+  ipcMain.handle('library:convertCancel', async () => {
+    if (convState) convState.stop = true;
+    await call('convertCancel', {});
+    return { ok: true };
   });
 
   ipcMain.handle('library:cancelMove', () => {
