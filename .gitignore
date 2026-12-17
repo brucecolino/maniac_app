@@ -26,3 +26,6 @@ desktop.ini
 
 # Local Claude Code settings (personal, not shared)
 .claude/settings.local.json
+
+# Libreria compilata da Vite (npm run build:library)
+src/library-dist/

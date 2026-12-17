@@ -4,18 +4,30 @@
   "description": "Maniac - AI-Powered Media Player",
   "main": "main.js",
   "scripts": {
+    "build:library": "vite build",
+    "watch:library": "vite build --watch",
+    "check:library": "svelte-check --tsconfig ./tsconfig.json",
+    "prestart": "npm run build:library",
     "start": "electron .",
+    "predev": "npm run build:library",
     "dev": "electron . --dev",
+    "prebuild": "npm run build:library",
     "build": "electron-builder --win"
   },
   "author": "Maniac",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4"
   },
   "dependencies": {
-    "electron-updater": "^6.8.9",
+    "electron-updater": "^6.8.11",
     "webtorrent": "^2.4.1"
   },
   "build": {
@@ -124,7 +136,9 @@
       "main.js",
       "preload.js",
       "py-bridge.js",
+      "library/**/*",
       "src/**/*",
+      "!src/library/**",
       "assets/**/*"
     ]
   }

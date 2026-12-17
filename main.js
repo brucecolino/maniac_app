@@ -87,6 +87,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const pyBridge = require('./py-bridge');
+const libraryIpc = require('./library/ipc');
+libraryIpc.registerSchemes();
 
 Menu.setApplicationMenu(null);
 
@@ -229,8 +231,12 @@ function createWindow() {
     backgroundColor: '#0D0D12', show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, webSecurity: false,
-      webviewTag: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      // Ancora spento: il renderer legge fotogrammi da video file:// su canvas e
+      // file locali con fetch(file://); con webSecurity attivo quelle letture
+      // verrebbero bloccate. Si accende quando i media passano da maniac-media://.
+      webSecurity: false,
+      webviewTag: false
     }
   });
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
@@ -820,8 +826,126 @@ function _baseDownloadArgs(url, prefBrowser) {
       out.push('--extractor-args', 'instagram:include_stories=false');
     }
   } catch(_) {}
+  out.push(..._jsRuntimeArgs());
   return out;
 }
+
+// ═══ Motore JavaScript per yt-dlp ═══
+// Da yt-dlp 2025.11 YouTube richiede un runtime JS esterno (consigliato Deno):
+// senza, i formati disponibili si riducono. Deno si scarica una volta sola,
+// al primo download da YouTube, accanto a yt-dlp.exe.
+const _denoExe = path.join(_ytDlpDir, process.platform === 'win32' ? 'deno.exe' : 'deno');
+let _denoPromise = null;
+function _isYouTubeUrl(url) {
+  try { return /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(new URL(url).hostname); }
+  catch(_) { return false; }
+}
+function _jsRuntimeArgs() {
+  return fs.existsSync(_denoExe) ? ['--js-runtimes', 'deno:' + _denoExe] : [];
+}
+function _ensureDeno(progressCb) {
+  if (fs.existsSync(_denoExe)) return Promise.resolve(_denoExe);
+  if (process.platform !== 'win32' || process.arch !== 'x64') return Promise.resolve(null);
+  if (_denoPromise) return _denoPromise;
+  _denoPromise = (async () => {
+    const zip = path.join(_ytDlpDir, 'deno.zip');
+    try {
+      progressCb && progressCb('Scarico il motore JavaScript per YouTube…');
+      await _httpsDownload('https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip', zip);
+      await new Promise((resolve, reject) => {
+        const p = spawn('tar', ['-xf', zip, '-C', _ytDlpDir], { windowsHide: true });
+        p.on('error', reject);
+        p.on('close', c => c === 0 ? resolve() : reject(new Error('estrazione Deno fallita (' + c + ')')));
+      });
+      return fs.existsSync(_denoExe) ? _denoExe : null;
+    } catch (e) { _logErr('deno-download', e); return null; }
+    finally { try { fs.unlinkSync(zip); } catch(_) {} _denoPromise = null; }
+  })();
+  return _denoPromise;
+}
+
+// ═══ Accesso ai siti dentro Maniac ═══
+// Da Chrome 127 i cookie su Windows sono cifrati per Chrome soltanto: yt-dlp
+// non riesce più a leggerli. L'utente accede al sito in una finestra di
+// Maniac; i cookie di quella sessione si esportano per yt-dlp in formato Netscape.
+const _WEB_PARTITION = 'persist:maniac-web';
+const _cookieDir = path.join(userDataPath, 'cookies');
+function _webSession() { return require('electron').session.fromPartition(_WEB_PARTITION); }
+function _cookieMatchesHost(cookieDomain, host) {
+  const d = String(cookieDomain || '').replace(/^\./, '').toLowerCase();
+  return !!d && (host === d || host.endsWith('.' + d));
+}
+async function _maniacCookiesFor(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch(_) { return null; }
+  let cookies = [];
+  try { cookies = await _webSession().cookies.get({}); } catch(_) { return null; }
+  const mine = cookies.filter(c => _cookieMatchesHost(c.domain, host));
+  if (!mine.length) return null;
+  const lines = ['# Netscape HTTP Cookie File'];
+  for (const c of mine) {
+    const domain = c.hostOnly ? c.domain.replace(/^\./, '') : (c.domain.startsWith('.') ? c.domain : '.' + c.domain);
+    lines.push([domain, c.hostOnly ? 'FALSE' : 'TRUE', c.path || '/', c.secure ? 'TRUE' : 'FALSE',
+      c.session || !c.expirationDate ? 0 : Math.floor(c.expirationDate), c.name, c.value].join('\t'));
+  }
+  try {
+    fs.mkdirSync(_cookieDir, { recursive: true });
+    const file = path.join(_cookieDir, host.replace(/[^a-z0-9.-]/g, '_') + '.txt');
+    fs.writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+    return file;
+  } catch(e) { _logErr('cookies-export', e); return null; }
+}
+function _useManiacCookies(args, file) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--cookies-from-browser' || args[i] === '--cookies') { i++; continue; }
+    out.push(args[i]);
+  }
+  out.push('--cookies', file);
+  return out;
+}
+ipcMain.handle('cookies:openLogin', async (_e, url) => {
+  let target;
+  try { target = new URL(/^https?:\/\//i.test(url || '') ? url : 'https://' + url).toString(); }
+  catch(_) { return { ok: false, error: 'indirizzo non valido' }; }
+  const win = new BrowserWindow({
+    width: 1100, height: 820, parent: mainWindow || undefined, autoHideMenuBar: true,
+    title: 'Accedi — Maniac', backgroundColor: '#111114',
+    webPreferences: { partition: _WEB_PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false }
+  });
+  try { win.webContents.setUserAgent(_DEFAULT_UA); } catch(_) {}
+  win.webContents.setWindowOpenHandler(({ url: u }) => { win.loadURL(u).catch(() => {}); return { action: 'deny' }; });
+  try { await win.loadURL(target); } catch(_) {}
+  return { ok: true };
+});
+ipcMain.handle('cookies:sites', async () => {
+  let cookies = [];
+  try { cookies = await _webSession().cookies.get({}); } catch(_) {}
+  const by = new Map();
+  for (const c of cookies) {
+    const d = String(c.domain || '').replace(/^\./, '').toLowerCase();
+    const base = d.split('.').slice(-2).join('.');
+    by.set(base, (by.get(base) || 0) + 1);
+  }
+  return { ok: true, sites: [...by.entries()].map(([domain, count]) => ({ domain, count })).sort((a, b) => a.domain.localeCompare(b.domain)) };
+});
+ipcMain.handle('cookies:clearSite', async (_e, domain) => {
+  const base = String(domain || '').toLowerCase();
+  if (!base) return { ok: false };
+  const ses = _webSession();
+  const cookies = await ses.cookies.get({});
+  let n = 0;
+  for (const c of cookies) {
+    const d = String(c.domain || '').replace(/^\./, '').toLowerCase();
+    if (d === base || d.endsWith('.' + base)) {
+      const url = (c.secure ? 'https://' : 'http://') + d + (c.path || '/');
+      try { await ses.cookies.remove(url, c.name); n++; } catch(_) {}
+    }
+  }
+  try { fs.unlinkSync(path.join(_cookieDir, base + '.txt')); } catch(_) {}
+  return { ok: true, removed: n };
+});
+
 async function _resolveYtDlp(vibraVidPath, progressCb) {
   const candidates = [];
   if (vibraVidPath) {
@@ -830,7 +954,6 @@ async function _resolveYtDlp(vibraVidPath, progressCb) {
     candidates.push(path.join(vibraVidPath, 'bin', 'yt-dlp.exe'));
   }
   candidates.push(_ytDlpLocal);
-  candidates.push('C:\\Users\\markt\\VibraVid\\yt-dlp.exe');
   let found = null;
   // Skippa esplicitamente i binari arm64 su sistemi non-arm.
   const isArmHost = /arm/i.test(process.arch);
@@ -1018,10 +1141,10 @@ function _qualityArgs(quality, format) {
   return args;
 }
 
-function _probeFormats(bin, url) {
+function _probeFormats(bin, url, extraArgs = []) {
   return new Promise((resolve) => {
     try {
-      const p = spawn(bin, ['-J', '--no-playlist', url], { windowsHide: true });
+      const p = spawn(bin, ['-J', '--no-playlist', ..._jsRuntimeArgs(), ...extraArgs, url], { windowsHide: true });
       let out = '', err = '';
       p.stdout.on('data', d => { out += d.toString(); });
       p.stderr.on('data', d => { err += d.toString(); });
@@ -1049,13 +1172,15 @@ ipcMain.handle('download:start', async (_e, { id, url, quality, format, outputDi
     let bin;
     try { bin = await _resolveYtDlp(vibraVidPath, msg => send({ status: 'Preparing', note: msg })); }
     catch(err) { send({ status: 'Error', error: 'Impossibile ottenere yt-dlp: '+err.message }); return { success: false, error: err.message }; }
+    if (_isYouTubeUrl(url)) await _ensureDeno(msg => send({ status: 'Preparing', note: msg }));
+    const maniacCookies = await _maniacCookiesFor(url);
     // Probe metadata to detect multiple renditions
     let chosenFmtId = null;
     let effQuality = quality;
     let probeTitle = null;
     if (quality !== 'audio') {
       send({ status: 'Preparing', note: 'Analizzo formati…' });
-      const probe = await _probeFormats(bin, url);
+      const probe = await _probeFormats(bin, url, maniacCookies ? ['--cookies', maniacCookies] : []);
       if (probe.ok && probe.title) probeTitle = probe.title;
       if (probe.ok && probe.thumbnail) send({ thumbnail: probe.thumbnail, title: probe.title });
       // Stima la dimensione max così il riquadro mostra subito un peso indicativo
@@ -1086,7 +1211,8 @@ ipcMain.handle('download:start', async (_e, { id, url, quality, format, outputDi
     }
     const outDir = outputDir && fs.existsSync(outputDir) ? outputDir : app.getPath('downloads');
     const qArgs = chosenFmtId ? ['-f', chosenFmtId + '+ba/b'] : _qualityArgs(effQuality, format);
-    const baseArgs = _baseDownloadArgs(url, cookieBrowser);
+    let baseArgs = _baseDownloadArgs(url, cookieBrowser);
+    if (maniacCookies) baseArgs = _useManiacCookies(baseArgs, maniacCookies);
     // Override titolo per host noti che yt-dlp serializza come ID numerico.
     // Pre-fetch <title>/og:title della pagina HTML, sanitizziamo, e usiamo come template -o.
     let _outTemplate = path.join(outDir, '%(title).200s.%(ext)s');
@@ -2754,6 +2880,19 @@ ipcMain.handle('organizer:cancel', (_e, jobId) => {
   return { ok:false };
 });
 
+// ═══ Libreria (catalogo SQLite in un processo a parte) ═══
+let _library = null;
+app.whenReady().then(() => {
+  _library = libraryIpc.setup({
+    getWindow: () => mainWindow,
+    resBase: _resBase,
+    streamWorker: _streamWorker,
+    runOneShot: _runOneShot,
+    snapshotsDir: _snapshotsDir,
+    writeJsonTemp: _writeJsonTemp,
+  });
+});
+
 // ═══ Organizer libreria: performer e tipologia (library_organizer.py) ═══
 // Lo spostamento vero passa da organizer:execute, che crea lo snapshot per l'undo.
 // La cache (impronte, risposte StashDB) sta in userData: la seconda analisi
@@ -3545,17 +3684,25 @@ async function _handleClipboardUrl(url) {
   } catch(_) {}
 }
 
+// Da Electron 45 clipboard.readText() restituisce una Promise.
+async function _readClipboardText(){
+  try { return String((await clipboard.readText()) || '').trim(); } catch(_) { return null; }
+}
 function _restartClipboardWatcher(){
   if (_clipTimer) { clearInterval(_clipTimer); _clipTimer = null; }
   if (!_trayPrefs.clipboardEnabled) return;
-  _clipLast = (clipboard.readText() || '').trim();
-  _clipTimer = setInterval(() => {
-    let txt = '';
-    try { txt = (clipboard.readText() || '').trim(); } catch(_) { return; }
-    if (!txt || txt === _clipLast) return;
-    _clipLast = txt;
-    if (!_isKnownVideoUrl(txt)) return;
-    _handleClipboardUrl(txt);
+  let reading = false;
+  _readClipboardText().then(t => { if (t != null) _clipLast = t; });
+  _clipTimer = setInterval(async () => {
+    if (reading) return;
+    reading = true;
+    try {
+      const txt = await _readClipboardText();
+      if (!txt || txt === _clipLast) return;
+      _clipLast = txt;
+      if (!_isKnownVideoUrl(txt)) return;
+      _handleClipboardUrl(txt);
+    } finally { reading = false; }
   }, 1500);
 }
 

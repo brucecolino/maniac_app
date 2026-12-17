@@ -1,0 +1,107 @@
+/* Libreria: usa gli stessi colori di tutta Maniac (definiti in index.html, :root e tema chiaro).
+   Grigi neutri, un solo viola per azione e stato attivo, niente sfumature,
+   bordi solo su campi e focus, ombre solo su menu e dialoghi. */
+.lib-root {
+  --l-bg: var(--bg-base, #111113);
+  --l-surface: var(--bg-elev-1, #18181b);
+  --l-raise: var(--bg-elev-2, #212125);
+  --l-hover: var(--bg-elev-3, #2a2a2f);
+  --l-line: var(--stroke, #2e2e34);
+  --l-text: var(--text-1, #ececef);
+  --l-text-2: var(--text-2, #a1a1aa);
+  --l-text-3: var(--text-3, #6b6b74);
+  --l-accent: var(--accent, #8b6fd1);
+  --l-accent-soft: var(--accent-tint, rgba(139, 111, 209, 0.16));
+  --l-ok: var(--success, #5fb98a);
+  --l-warn: var(--warn, #d6a24a);
+  --l-bad: var(--danger, #d66a6a);
+  --l-shadow: var(--sh-modal, 0 12px 32px rgba(0, 0, 0, 0.45));
+  --l-r1: var(--r-sm, 6px);
+  --l-r2: var(--r-md, 10px);
+  --l-fs1: 11px;
+  --l-fs2: 13px;
+  --l-fs3: 15px;
+  --l-fs4: 20px;
+  --l-font: 'Inter', system-ui, sans-serif;
+  --l-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+.lib-root.tv {
+  --l-fs1: 14px;
+  --l-fs2: 17px;
+  --l-fs3: 20px;
+  --l-fs4: 28px;
+}
+
+.lib-root {
+  position: fixed;
+  top: var(--lib-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  background: var(--l-bg);
+  color: var(--l-text);
+  font: 400 var(--l-fs2) / 1.4 var(--l-font);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.lib-root * { box-sizing: border-box; }
+.lib-root button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: var(--l-r1);
+}
+.lib-root :focus { outline: none; }
+.lib-root :focus-visible,
+.lib-root [data-nav]:focus {
+  outline: 2px solid var(--l-accent);
+  outline-offset: 2px;
+}
+.lib-root input,
+.lib-root select {
+  font: inherit;
+  color: var(--l-text);
+  background: var(--l-surface);
+  border: 1px solid var(--l-line);
+  border-radius: var(--l-r1);
+  padding: 6px 10px;
+}
+.lib-root input:focus,
+.lib-root select:focus { border-color: var(--l-accent); outline: none; }
+.lib-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.lib-root ::-webkit-scrollbar-thumb { background: var(--l-line); border-radius: 10px; border: 3px solid var(--l-bg); }
+.lib-root ::-webkit-scrollbar-track { background: transparent; }
+
+.l-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--l-raise) !important;
+  white-space: nowrap;
+}
+.l-btn:hover { background: var(--l-hover) !important; }
+.l-btn.primary { background: var(--l-accent) !important; color: #fff; }
+.l-btn.primary:hover { filter: brightness(1.1); }
+.l-btn.ghost { background: transparent !important; color: var(--l-text-2); }
+.l-btn.ghost:hover { background: var(--l-hover) !important; color: var(--l-text); }
+.l-btn:disabled { opacity: 0.45; cursor: default; }
+.l-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--l-raise);
+  color: var(--l-text-2);
+  font-size: var(--l-fs1);
+  white-space: nowrap;
+}
+.l-chip.on { background: var(--l-accent-soft); color: var(--l-text); }
+.l-muted { color: var(--l-text-3); }
+.l-label { font-size: var(--l-fs1); color: var(--l-text-3); text-transform: uppercase; letter-spacing: 0.06em; }

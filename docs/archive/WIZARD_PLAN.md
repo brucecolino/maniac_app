@@ -133,7 +133,7 @@ async function tmdbSearchPerson(name) {
 
 ### OMDB Service (fallback film)
 ```js
-const OMDB_KEY = '692eac66';  // da brief
+const OMDB_KEY = '';  // chiave rimossa dal repository
 async function omdbSearchPerson(name) { /* search?s= + type=... */ }
 ```
 

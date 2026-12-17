@@ -245,7 +245,10 @@ contextBridge.exposeInMainWorld('maniac', {
 
   // Cookies / browser detection (per yt-dlp --cookies-from-browser)
   cookies: {
-    listBrowsers: () => ipcRenderer.invoke('cookies:listBrowsers')
+    listBrowsers: () => ipcRenderer.invoke('cookies:listBrowsers'),
+    openLogin: (url) => ipcRenderer.invoke('cookies:openLogin', url),
+    sites: () => ipcRenderer.invoke('cookies:sites'),
+    clearSite: (domain) => ipcRenderer.invoke('cookies:clearSite', domain)
   },
 
   // Clipboard interceptor (background-friendly)
@@ -280,6 +283,30 @@ contextBridge.exposeInMainWorld('maniac', {
 
   // Auto-rilevamento chiavi API (env + file persistiti)
   apiAutoDetect: () => ipcRenderer.invoke('api:autoDetect'),
+
+  // Libreria: catalogo, ricerca, miniature, spostamenti
+  library: {
+    call:       (method, params) => ipcRenderer.invoke('library:call', method, params),
+    addSource:  (opts) => ipcRenderer.invoke('library:addSource', opts || {}),
+    detect:     (dir) => ipcRenderer.invoke('library:detect', dir),
+    reveal:     (p) => ipcRenderer.invoke('library:reveal', p),
+    pickFolder: () => ipcRenderer.invoke('library:pickFolder'),
+    move:       (ops) => ipcRenderer.invoke('library:move', { ops }),
+    undoMove:   (snapshot) => ipcRenderer.invoke('library:undoMove', snapshot),
+    cancelMove: () => ipcRenderer.invoke('library:cancelMove'),
+    trash:      (ids) => ipcRenderer.invoke('library:trash', { ids }),
+    untrash:    (token) => ipcRenderer.invoke('library:untrash', token),
+    onEvent: (cb) => {
+      const h = (_e, msg) => cb(msg);
+      ipcRenderer.on('library:event', h);
+      return () => ipcRenderer.removeListener('library:event', h);
+    },
+    onMove: (cb) => {
+      const h = (_e, msg) => cb(msg);
+      ipcRenderer.on('library:move', h);
+      return () => ipcRenderer.removeListener('library:move', h);
+    }
+  },
 
   isElectron: true
 });
