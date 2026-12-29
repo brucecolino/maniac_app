@@ -780,7 +780,7 @@ select{width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--bd);
 [data-theme="light"] .st-tabs-grid{border-bottom-color:#C9C9CF}
 /* Drag overlay */
 [data-theme="light"] .drag-ov{background:rgba(116,87,196,.12);color:#7457C4}
-/* Fav cell (Esplora) */
+/* Fav cell (Preferiti) */
 [data-theme="light"] .fav-cell{background:#FFFFFF;border-color:#C9C9CF}
 [data-theme="light"] .fav-cell:hover{border-color:#7457C4}
 /* m2-dl-row */
@@ -856,7 +856,7 @@ select{width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--bd);
 [data-theme="light"] .vc-pl-drawer-head{color:#7457C4!important;border-bottom-color:#DCDCE0!important}
 [data-theme="light"] .clr-pop{background:#FFFFFF!important;border-color:#DCDCE0!important;color:#18181B}
 [data-theme="light"] .ai-el-ctx{background:#FFFFFF!important;border-color:#DCDCE0!important}
-/* Dark-mode hover esplicito per i bottoni del context-menu Analizza/Esplora */
+/* Dark-mode hover esplicito per i bottoni del context-menu Analizza */
 .ai-el-ctx button{color:var(--t1)}
 .ai-el-ctx button:hover{background:var(--pd);color:var(--p)}
 /* Typeahead StashDB / DB esterni nei modal e nel wizard: hover theme-aware.
@@ -1143,8 +1143,10 @@ body.mv-solo[data-mvsolo="3"] #vGrid .xf-ov[data-pid="3"]{visibility:visible!imp
 .hist-info{flex:1;min-width:0;cursor:pointer}
 .hist-name{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist-meta{font:400 10px/1 'JetBrains Mono',monospace;color:var(--t3);margin-top:3px}
-.hist-btn{background:var(--pd);border:0;color:var(--p);width:26px;height:26px;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.hist-btn:hover{background:var(--p);color:#fff}
+.hist-btn{background:0;border:0;color:var(--t3);width:26px;height:26px;padding:0;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hist-btn:hover{background:var(--s3);color:var(--t1)}
+.pl-fav:not(.on){opacity:.3}
+.pl-fav:not(.on):hover{opacity:1}
 
 /* Logs */
 .log-item{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:6px;background:var(--s2);border:1px solid var(--bd);margin-bottom:5px;border-left:3px solid var(--err)}
@@ -1349,6 +1351,63 @@ body.mv-solo[data-mvsolo="3"] #vGrid .xf-ov[data-pid="3"]{visibility:visible!imp
 .mdl-btn.danger{background:var(--danger);border-color:transparent;color:#fff}
 
 /* Toast */
+/* ── scheda Playlist e cronologia ── */
+.pls{margin-bottom:18px}
+.pls-h{display:flex;align-items:center;gap:6px;min-height:32px;margin-bottom:6px}
+.pls-t{display:inline-flex;align-items:center;gap:6px;background:0;border:0;padding:6px 4px;margin-left:-4px;color:var(--t1);font:600 13px/1.2 'Inter';cursor:pointer;min-width:0;flex:1;text-align:left;border-radius:var(--r-sm)}
+.pls-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pls-t i{font-style:normal;font-weight:500;color:var(--t3);font-size:12px}
+.pls-t svg{flex-shrink:0;color:var(--t3)}
+.pls-t.on svg{transform:rotate(90deg)}
+.pls-t:focus-visible,.spl:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.pls-tools{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.pls-tools select{height:28px!important;font-size:11px;max-width:110px}
+.pls-empty{padding:14px 4px;color:var(--t3);font-size:12px;line-height:1.5}
+.spl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.spl{position:relative;cursor:pointer;border-radius:var(--r-sm);min-width:0}
+.spl-c{position:relative;aspect-ratio:16/9;border-radius:var(--r-sm);overflow:hidden;background:var(--s3);display:grid;gap:1px}
+.spl-c.n2{grid-template-columns:1fr 1fr}
+.spl-c.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.spl-c img{width:100%;height:100%;object-fit:cover;display:block;min-width:0;min-height:0}
+.spl-c img:not([src]){visibility:hidden}
+.spl-n{position:absolute;right:6px;bottom:6px;padding:3px 6px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font:600 11px/1 'Inter'}
+.spl:hover .spl-c{outline:2px solid var(--p);outline-offset:0}
+.spl.drop .spl-c{outline:2px dashed var(--p)}
+.spl-i{padding:7px 26px 2px 1px;min-width:0}
+.spl-nm{font:600 12px/1.35 'Inter';color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spl-mt{font-size:11px;color:var(--t3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spl-more{position:absolute;right:0;bottom:8px;width:24px;height:24px;border:0;background:0;color:var(--t3);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
+.spl-more:hover{color:var(--t1);background:var(--s3)}
+.spl-grid.plain{grid-template-columns:1fr;gap:0}
+.spl-grid.plain .spl{padding:2px 6px}
+.spl-grid.plain .spl:hover{background:var(--s2)}
+.plq-list{max-height:280px;overflow-y:auto}
+.plq-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.spl-src{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.spl-src button{height:30px;padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--stroke);background:var(--bg-elev-2);color:var(--t1);font:500 12px/1 'Inter';cursor:pointer}
+.spl-src button.on{background:var(--p);border-color:var(--p);color:#fff}
+.spl-name{width:100%;height:34px;margin-top:10px;padding:0 10px;border-radius:var(--r-sm);border:1px solid var(--bd);background:var(--s2);color:var(--t1);font:400 13px 'Inter';box-sizing:border-box}
+.spl-info{margin:8px 0 14px}
+.mdl.spl-dlg{width:480px;max-width:92vw;max-height:92vh;overflow-y:auto}
+.spl-prev{aspect-ratio:16/9;border-radius:var(--r-sm);overflow:hidden;background:#000;margin-top:12px}
+.spl-prev>img,.spl-prev>video{width:100%;height:100%;object-fit:cover;display:block}
+.spl-prev>.spl-c{height:100%;border-radius:0}
+.spl-time{width:100%;margin:10px 0 0}
+.spl-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:210px;overflow-y:auto;margin:8px 0 14px;padding:2px}
+.spl-vids button{background:0;border:0;padding:0;cursor:pointer;color:var(--t2);font:400 10px/1.3 'Inter';text-align:left;min-width:0;border-radius:4px}
+.spl-vids img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:4px;background:var(--s3)}
+.spl-vids img:not([src]){visibility:hidden}
+.spl-vids span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.spl-vids button.on img{outline:2px solid var(--p)}
+.toast{pointer-events:none}
+.toast.show.has-act{pointer-events:auto;display:flex;align-items:center;gap:14px}
+.toast-act{background:0;border:0;color:var(--p);font:600 12px/1 'Inter';cursor:pointer;padding:4px 2px}
+.toast-act:hover{text-decoration:underline}
+[data-theme="light"] .spl-src button{background:#EFEFF1;border-color:#DCDCE0;color:#18181B}
+[data-theme="light"] .spl-src button.on{background:var(--p);border-color:var(--p);color:#fff}
+[data-theme="light"] .spl-name{background:#fff;border-color:#C9C9CF;color:#18181B}
+[data-theme="light"] .spl-c,[data-theme="light"] .spl-vids img{background:#E4E4E8}
+[data-theme="light"] .spl-more:hover{background:#E4E4E8}
 .toast{background:var(--bg-elev-1);border:1px solid var(--stroke);border-left:3px solid var(--accent);border-radius:var(--r-sm);box-shadow:var(--sh-modal)}
 
 /* Segmented legacy → look mockup */
@@ -1939,9 +1998,7 @@ body.lib-open .tb .mb:not(#mbLibrary)>button.on{background:transparent!important
     <button onmousedown="settingsMouseDown(event)" onmouseup="settingsMouseUp(event)" onmouseleave="settingsMouseLeave()" data-i18n="settings">Impostazioni</button>
     <div class="dd" id="ddSettings"></div>
   </div>
-  <div class="mb"><button onclick="openPlaylistsTab()">Playlists</button></div>
-  <div class="mb"><button onclick="openPanel('history')" data-i18n="history">Cronologia</button></div>
-  <div class="mb"><button onclick="openExplorePanel('all')" data-i18n="explore">Esplora</button></div>
+  <div class="mb"><button onclick="openPlaylistsTab()" data-i18n="plHistory">Playlist e cronologia</button></div>
   <div class="mb"><button onclick="openPanel('ai')" data-i18n="analyze">Analizza</button></div>
   <div class="mb"><button onclick="openPanel('downloader')">Downloader</button></div>
   <div class="mb"><button onclick="openPanel('organizer')">Organizer</button></div>
@@ -2089,6 +2146,7 @@ const S={
   showPerformerBadge:true,
   lang:'it', thumbs:false, histThumbs:true,
   hideThumbs:{recent:false,history:false,downloader:false,playlist:false},
+  plOpen:{saved:true,queue:false,history:true},
   dlFilter:'all', dlSort:'new', dlHideThumbs:false,
   multi:1, activePlayer:0,
   players:[],
@@ -2517,7 +2575,6 @@ function panelCloseBtn(onclick){
 const _PANEL_PLAYER_KEYS={
   settings:'settingsPlayer',
   playlist:'panelPlayer',
-  explore:'explorePlayer',
   analizza:'analizzaPlayer',
   history:'historyPlayer',
   tags:'tagPlayerFilter'
@@ -2570,7 +2627,7 @@ function _panelPlayerCycle(scope, max){
   // Aggiorna anche il pulsante multi nel header (#spMulti) — renderPanel non lo tocca.
   try{
     const spMul=document.getElementById('spMulti');
-    if(spMul) spMul.innerHTML=panelPlayerBtn(scope,{maxP:Math.max(1,S.multi||1)});
+    if(spMul&&scope!=='history') spMul.innerHTML=panelPlayerBtn(scope,{maxP:Math.max(1,S.multi||1)});
   }catch(_){}
   if(typeof renderPanel==='function')renderPanel();
 }
@@ -2632,7 +2689,7 @@ const LANGS={
     paymentMethod:'Metodo di pagamento',firstName:'Nome',lastName:'Cognome',email:'Email',subject:'Oggetto',message:'Messaggio',send:'Invia',requiredFields:'Nome, email e messaggio obbligatori',messageSent:'\u2713 Messaggio pronto all\'invio',
     play:'Riproduci',queue:'Metti in coda',addTag:'Aggiungi tag',newTag:'Nuovo Tag',otherTags:'Altri tag',favTags:'Tag preferiti',editFavs:'Modifica preferiti',editTag:'Modifica tag',deleteTag:'Elimina tag',tagName:'Nome',tagColor:'Colore',saveTag:'Salva',
     thumbPreview:'Anteprime',noFiles:'Nessun file in playlist',remove:'Rimuovi',reveal:'Apri nella cartella',
-    analyze:'Analizza',history:'Cronologia',info:'Info',tagsTitle:'Tags',downloader:'Downloader',
+    analyze:'Analizza',history:'Cronologia',plHistory:'Playlist e cronologia',info:'Info',tagsTitle:'Tags',downloader:'Downloader',
     clearHistory:'Cancella tutta la cronologia',noHistory:'Nessuna voce in cronologia',
     speed:'Velocit\u00e0 riproduzione',autoplay:'Avvio automatico video',startView:'Visualizzazione all\'avvio',startMode:'Modalit\u00e0 all\'avvio',linear:'Lineare',random:'Casuale',
     scanning:'Cerca per',actor:'Attore/Attrice',year:'Anno',lang:'Lingua',any:'Qualsiasi',
@@ -2671,7 +2728,7 @@ const LANGS={
     paymentMethod:'Payment method',firstName:'First name',lastName:'Last name',email:'Email',subject:'Subject',message:'Message',send:'Send',requiredFields:'Name, email and message are required',messageSent:'\u2713 Message ready to send',
     play:'Play',queue:'Add to queue',addTag:'Add tag',newTag:'New Tag',otherTags:'Other tags',favTags:'Favorite tags',editFavs:'Edit favorites',editTag:'Edit tag',deleteTag:'Delete tag',tagName:'Name',tagColor:'Color',saveTag:'Save',
     thumbPreview:'Thumbnails',noFiles:'No files in playlist',remove:'Remove',reveal:'Show in folder',
-    analyze:'Analyze',history:'History',info:'Info',tagsTitle:'Tags',downloader:'Downloader',
+    analyze:'Analyze',history:'History',plHistory:'Playlists & history',info:'Info',tagsTitle:'Tags',downloader:'Downloader',
     clearHistory:'Clear all history',noHistory:'No history entries',
     speed:'Playback speed',autoplay:'Auto-play video',startView:'Start view',startMode:'Start mode',linear:'Linear',random:'Random',
     scanning:'Search by',actor:'Actor/Actress',year:'Year',lang:'Language',any:'Any',
@@ -2927,19 +2984,12 @@ function autoFillEmptyPlayer(pid){
   return true;
 }
 
-async function act_savePlaylist(){
-  closeMenus();
+function act_savePlaylist(){
   if(!API){toast('Funzione disponibile solo in app');return;}
-  // H12: ask which playlist to export
-  const available=[];
-  for(let i=0;i<S.multi;i++){const pp=P(i);if(pp&&pp.playlist&&pp.playlist.length)available.push(i);}
-  if(!available.length){toast(t('noPlaylist')||'Nessuna playlist');return;}
-  let choice=available[0];
-  if(available.length>1){
-    const res=await pickPlayerWithBalls(t('whichPlaylistExport')||'Quale playlist esportare?', null, available, {showAll:true});
-    if(res==null)return;
-    choice=res;
-  }
+  plSaveDialog();
+}
+async function act_exportPlaylist(choice){
+  const available=_playersWithQueue();
   const pack=f=>({name:f.name,path:f.path,duration:f.duration,tags:f.tags||[],thumb:f.thumb||null});
   if(choice==='all'){
     const bundle={version:1,playlists:available.map(i=>({idx:i,items:(P(i).playlist||[]).map(pack)}))};
@@ -3241,7 +3291,7 @@ function addRecentFile(path,name,opts){
           entry.thumb=r.dataUrl;
           try{ localStorage.setItem(_thumbLsKey(path),r.dataUrl); }catch(e){}
           saveConfig();
-          if(S.panel==='file'||S.panel==='history') renderPanel&&renderPanel();
+          if(S.panel==='file'||S.panel==='playlist') renderPanel&&renderPanel();
         }
       }).catch(()=>{});
     }
@@ -3316,7 +3366,7 @@ function cycleTagsKindFilter(){
 // il dataURL (cache LS / Electron / generazione offscreen). Una volta pronto
 // imposta direttamente .src senza coinvolgere renderPanel().
 async function _populateRecentThumbs(){
-  if(S.panel!=='file')return;
+  if(S.panel!=='file'&&S.panel!=='playlist')return;
   const imgs=Array.from(document.querySelectorAll('img[data-recent-thumb]'));
   for(const img of imgs){
     const p=img.getAttribute('data-recent-thumb'); if(!p)continue;
@@ -3379,7 +3429,7 @@ function _recentThumbRetry(img, path){
     }
   } catch(_) {}
 }
-// Retry generico per <img> di anteprima file (Esplora/Preferiti/Cronologia/grid AI):
+// Retry generico per <img> di anteprima file (Preferiti/Cronologia/grid AI):
 // invalida LS cache, riaccoda generazione thumbnail, sostituisce con placeholder.
 function _thumbImgRetry(img, path){
   try {
@@ -3442,11 +3492,10 @@ async function confirmClearRecents(){
   toast('Cronologia cancellata');
 }
 
-// ═══ PLAYLISTS TAB (multi 4 pre-selezionato) ═══
+// ═══ SCHEDA PLAYLIST E CRONOLOGIA (voce della barra) ═══
 function openPlaylistsTab(){
   closeMenus();
-  if(S.multi!==4){S.multi=4;ensurePlayers(4);renderMultiDots();renderGrid();}
-  S.panelPlayer=0;
+  S.panelPlayer=S.activePlayer||0;
   openPanel('playlist');
 }
 
@@ -3486,6 +3535,7 @@ function _filePath(f){
 
 // Helper drop to specific playlist player
 async function _dropToPlaylist(e,pid){
+  if(!(pid>=0))pid=S.activePlayer||0;
   const startLen=P(pid).playlist.length;
   const items=Array.from(e.dataTransfer.items||[]);
   const files=Array.from(e.dataTransfer.files||[]);
@@ -3633,7 +3683,7 @@ function _thumbQueueKick(){
           window._thumbRerenderT=setTimeout(()=>{
             try{
               if(S._wizard && (S.panel==='ai' || S.panel==='analizza')) return;
-              if(['playlist','history','file','favorites','explore','organizer','tags'].includes(S.panel)){
+              if(['playlist','file','favorites','organizer','tags'].includes(S.panel)){
                 if(typeof renderPanel==='function')renderPanel();
               }
             }catch(e){}
@@ -4165,16 +4215,20 @@ function pushHistory(pid){
     const r0=S.recent[0]; if(r0&&!r0.thumb&&prev&&prev.thumb)r0.thumb=prev.thumb;
   }
   saveConfig();
-  if(S.panel==='history')renderPanel();
-  if(S.panel==='file')renderPanel();
+  if(S.panel==='playlist'||S.panel==='file')renderPanel();
   // Genera miniatura in cache persistente (punto 10)
   _ensureThumbCache(cur.path,cur.url,p.vidEl).then(dataUrl=>{
     if(!dataUrl)return;
     const rr=(S.recent||[]).find(r=>r.path===cur.path); if(rr&&!rr.thumb)rr.thumb=dataUrl;
-    const e=S.history.find(h=>h.path===cur.path); if(e){e.thumb=dataUrl;saveConfig();if(S.panel==='history')renderPanel();}
+    const e=S.history.find(h=>h.path===cur.path); if(e){e.thumb=dataUrl;saveConfig();if(S.panel==='playlist')renderPanel();}
   }).catch(()=>{});
 }
-function _thumbLsKey(path){try{return 'maniac_thumb_'+btoa(unescape(encodeURIComponent(path))).slice(0,120);}catch(e){return 'maniac_thumb_'+path.length+'_'+path.slice(-40);}}
+function _thumbLsKey(path){try{
+  const b=btoa(unescape(encodeURIComponent(path)));if(b.length<=120)return 'maniac_thumb_'+b;
+  // Percorsi lunghi: tagliare soltanto dava la stessa chiave a file della stessa cartella.
+  let h=5381;for(let i=0;i<b.length;i++)h=((h*33)^b.charCodeAt(i))>>>0;
+  return 'maniac_thumb_'+b.slice(0,100)+'_'+h.toString(36)+b.length;
+}catch(e){return 'maniac_thumb_'+path.length+'_'+path.slice(-40);}}
 async function _ensureThumbCache(path,url,srcVid){
   if(!path)return null;
   const lsKey=_thumbLsKey(path);
@@ -5323,7 +5377,7 @@ function renderPlayerTrigs(){
     t.style.background='var(--s2)';
     t.title='Playlist Player '+(i+1);
     t.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg><span class="pl-tg-num">${i+1}</span>`;
-    t.onclick=()=>{S.panelPlayer=i;openPanel('playlist');};
+    t.onclick=()=>openQueue(i);
     wrap.appendChild(t);
   }
 }
@@ -5567,6 +5621,9 @@ function setupKnobSettings(id,key){
 function openPanel(name){
   // Chiudi sempre il menu File (o qualsiasi altro dropdown) quando apre un pannello
   closeMenus&&closeMenus();
+  // La cronologia vive nella scheda delle playlist: si apre lì, già sulla sua sezione.
+  if(name==='history'){name='playlist';S.plOpen.history=true;S._plFocus='history';}
+  if(name==='playlist')_plLoad(); // un'altra istanza può averle cambiate
   S.panel=name;
   // Tip contestuale (mostrato una sola volta per id)
   try { if(name==='downloader') maybeShowTip('panel-downloads'); } catch(_){}
@@ -5590,13 +5647,13 @@ function openPanel(name){
   const max=Math.floor(window.innerWidth/2);
   const w=S.spWidth?Math.max(360,Math.min(max,S.spWidth)):440;
   sp.style.width=w+'px';
-  const title={file:'File',playlist:'Playlist · Player '+(S.panelPlayer+1),settings:t('settings'),ai:'Analizza',downloader:'Downloader',tags:'Tags',favorites:'Preferiti',explore:'Esplora',organizer:'Organizer',info:'Info',history:'Cronologia',webcam:'Webcam · Player '+(S.webcamPlayer+1),audioin:'Audio Input',subtitles:'Sottotitoli · Player '+(S.panelPlayer+1)}[name]||'';
+  const title={file:'File',playlist:t('plHistory'),settings:t('settings'),ai:'Analizza',downloader:'Downloader',tags:'Tags',favorites:'Preferiti',organizer:'Organizer',info:'Info',history:'Cronologia',webcam:'Webcam · Player '+(S.webcamPlayer+1),audioin:'Audio Input',subtitles:'Sottotitoli · Player '+(S.panelPlayer+1)}[name]||'';
   $('spTitle').textContent=title;
   // Multi player button — solo nei pannelli che lo prevedono. Altrove rimane vuoto.
   const _mEl=document.getElementById('spMulti');
   if(_mEl){
-    // Esplora e Analizza non hanno multi-button (rimossi per coerenza grafica).
-    const SCOPED={settings:'settings',playlist:'playlist',history:'history'};
+    // Analizza non ha multi-button (rimosso per coerenza grafica).
+    const SCOPED={settings:'settings',playlist:'playlist'};
     const scope=SCOPED[name];
     if(scope){
       // Settings gestisce il pulsante in renderSettings (logica per-tab); altri sono cliccabili globalmente.
@@ -5667,17 +5724,28 @@ function renderPanel(){
       _focusSnap={id:a.id, val:a.value, start:a.selectionStart, end:a.selectionEnd};
     }
   }catch(_){}
-  if(S.panel==='playlist'){$('spTitle').textContent='Playlist';el.innerHTML=renderPlaylist();}
+  if(S.panel==='playlist'){
+    const keep={};el.querySelectorAll('.sp-body,[data-keep-scroll]').forEach(x=>{keep[x.dataset.keepScroll||'body']=x.scrollTop;});
+    const same=el.dataset.panel==='playlist';
+    $('spTitle').textContent=t('plHistory');el.innerHTML=renderPlaylist();
+    const body=el.querySelector('.sp-body'),list=el.querySelector('[data-keep-scroll]');
+    if(same){body.scrollTop=keep.body||0;if(list)list.scrollTop=keep.queue||0;}
+    if(S._plFocus&&S.savedPl){
+      const s=document.getElementById('pls-'+S._plFocus),a=list&&list.querySelector('.active');S._plFocus=null;
+      if(a)list.scrollTop=a.offsetTop-list.offsetTop-60;
+      if(s)body.scrollTop=s.offsetTop-body.offsetTop-8;
+    }
+    setTimeout(_populateRecentThumbs,0);
+  }
   else if(S.panel==='settings')el.innerHTML=renderSettings();
   else if(S.panel==='ai')el.innerHTML=renderAI();
   else if(S.panel==='downloader'){el.innerHTML=renderDownload();setTimeout(wireDownloadPanel,0);setTimeout(_dlEnsureThumbnails,200);setTimeout(()=>{_dlStartSparkTimer();_drawSpeedSparkline();},50);}
   else if(S.panel==='tags')el.innerHTML=renderTags();
   else if(S.panel==='favorites')el.innerHTML=renderFavorites();
-  else if(S.panel==='explore')el.innerHTML=renderExplore();
   else if(S.panel==='organizer')el.innerHTML=renderOrganizer();
   else if(S.panel==='info')el.innerHTML=renderInfo();
-  else if(S.panel==='history')el.innerHTML=renderHistory();
   else if(S.panel==='file')el.innerHTML=renderFile();
+  el.dataset.panel=S.panel||'';
   if(S.panel==='settings'&&S.stab==='audio'){
     setupKnobSettings('kBass_s','eqB');setupKnobSettings('kMid_s','eqM');setupKnobSettings('kHigh_s','eqH');
     drawKnobs();
@@ -6711,60 +6779,391 @@ function applyVideoFilterFromSettings(key,val){
   applyVideoFilters();saveConfig();
 }
 
+// ═══ SCHEDA PLAYLIST E CRONOLOGIA ═══
+// Tre sezioni richiudibili: playlist salvate, coda in riproduzione, cronologia.
+// Le playlist salvate stanno in userData/saved-playlists.json (IPC playlists:*), non
+// nella configurazione: S.savedPl è solo la copia in memoria.
+const _plEsc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const _PL_IC={
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M9 6l6 6-6 6"/></svg>',
+  save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 5v14M5 12h14"/></svg>',
+  imp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  clr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14"><path d="M3 6h12M3 12h9M3 18h6M16 13l5 5M21 13l-5 5"/></svg>',
+  bin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M12 4v16M5 11l7-7 7 7"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M12 4v16M5 13l7 7 7-7"/></svg>'
+};
 function setPanelPlayer(pid){S.panelPlayer=(pid===-1?-1:pid);renderPanel();}
-
-// Header line shared by all playlist views (P0 + P1..P4):
-//   [ multi ] [ search bar (flex) ] [ elementSelector ] [ mostra elenco ] [ mostra anteprime ]
-function renderPlaylistHeader(pid){
-  const _plHide=!!(S.hideThumbs&&S.hideThumbs.playlist);
-  const _plListHidden=!!S.playlistHidden;
-  const search=renderSearchBar('plSearch','Cerca nella playlist…',"S._plSearch=%v;renderPanel()",{value:S._plSearch||'',inline:true});
-  const elSel=elementSelector('playlist');
-  const bList=iconBtn(iconEye(!_plListHidden),_plListHidden?'Mostra elenco':'Nascondi elenco',"S.playlistHidden=!S.playlistHidden;renderPanel()");
-  const bThumb=iconBtn(ICON_IMG,_plHide?'Mostra anteprime':'Nascondi anteprime',"toggleThumbs('playlist')");
-  // Pulsante player rimosso da qui — è ora in #spMulti (header pannello, identico al topbar).
-  return `<div class="sp-hdr-row" style="display:flex;align-items:center;gap:8px;padding:4px 0 8px"><div style="flex:1;min-width:0">${search}</div>${elSel}${bList}${bThumb}</div>`;
+function openQueue(pid){
+  S.panelPlayer=pid;S.plOpen.queue=true;S._plFocus='queue';
+  openPanel('playlist');
 }
-
-function renderPlaylistAll(){
-  let h=renderPlaylistHeader(-1);
-  if(S.playlistHidden)return'<div class="sp-body">'+h+'</div>';
-  const _q=(S._plSearch||'').toLowerCase();
-  const items=[];
-  S.players.forEach((p,pi)=>{if(!p)return;(p.playlist||[]).forEach((f,fi)=>{if(!_q||(f.name||'').toLowerCase().includes(_q))items.push({f,pi,fi});});});
-  if(items.length===0){h+=`<div style="text-align:center;padding:40px 0;color:var(--t3);font-size:12px">${t('noFiles')||'Nessun file'}</div>`;return'<div class="sp-body">'+h+'</div>';}
-  items.forEach(({f,pi,fi})=>{
-    const c=PLAYER_COLORS[pi%4];
-    const nm=(f.name||'').replace(/</g,'&lt;');
-    h+=`<div class="pl-item" ondblclick="S.panelPlayer=${pi};P(${pi}).idx=${fi};loadFileIntoPlayer(${pi})" style="display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c};flex-shrink:0" title="Player ${pi+1}"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nm}</span></div>`;
-  });
-  return'<div class="sp-body">'+h+'</div>';
+function _plToggle(k){S.plOpen[k]=!S.plOpen[k];saveConfig();renderPanel();}
+function _plToggleThumbs(){
+  S.hideThumbs=S.hideThumbs||{};
+  S.hideThumbs.playlist=!S.hideThumbs.history;
+  toggleThumbs('history');
+}
+function _plSection(key,title,count,tools,body){
+  const open=S.plOpen[key]!==false;
+  return `<section class="pls" id="pls-${key}">
+    <div class="pls-h"><button class="pls-t${open?' on':''}" onclick="_plToggle('${key}')" aria-expanded="${open}">${_PL_IC.chev}<span>${title}</span>${count===''?'':`<i>${count}</i>`}</button><span class="pls-tools">${tools}</span></div>
+    ${open?body:''}
+  </section>`;
 }
 
 function renderPlaylist(){
-  if(S.panelPlayer===-1){return renderPlaylistAll();}
-  const p=P(S.panelPlayer);
-  let h=renderPlaylistHeader(S.panelPlayer);
-  const _plHide=!!(S.hideThumbs&&S.hideThumbs.playlist);
-  const _plShowThumb=S.thumbs && !_plHide;
-  const _plListHidden=!!S.playlistHidden;
-  if(_plListHidden)return'<div class="sp-body">'+h+'</div>';
-  const _q=(S._plSearch||'').toLowerCase();
-  const _items=p.playlist.map((f,i)=>({f,i})).filter(x=>!_q||(x.f.name||'').toLowerCase().includes(_q));
-  if(_items.length===0)h+=`<div style="text-align:center;padding:40px 0;color:var(--t3);font-size:12px">${t('noFiles')}</div>`;
-  else _items.forEach(({f,i})=>{
-    const isFav=(S.favorites||[]).includes(f.name);
-    h+=`<div class="pl-item ${i===p.idx?'active':''}" ondblclick="P(${S.panelPlayer}).idx=${i};loadFileIntoPlayer(${S.panelPlayer})" oncontextmenu="mediaOptionsCtx(event,{name:'${escApos(f.name||'')}',path:'${escApos(f.path||'')}',url:'${escApos(f.url||'')}'},${S.panelPlayer})">
-      <div class="pl-thumb ${_plShowThumb?'show':''}">${f.thumb?`<img src="${f.thumb}" loading="lazy" decoding="async" onerror="this.style.display='none'">`:'<div class="pl-thumb-empty"></div>'}</div>
+  const hide=!!(S.hideThumbs&&S.hideThumbs.history), hidden=!!S.playlistHidden;
+  const head=`<div class="sp-hdr-row" style="display:flex;align-items:center;gap:8px;padding:4px 0 8px"><div style="flex:1;min-width:0">${renderSearchBar('plSearch','Cerca in playlist e cronologia…',"S._plSearch=%v;renderPanel()",{value:S._plSearch||'',inline:true})}</div>${
+    iconBtn(iconEye(!hidden),hidden?'Mostra gli elenchi':'Nascondi gli elenchi',"S.playlistHidden=!S.playlistHidden;renderPanel()")}${
+    iconBtn(ICON_IMG,hide?'Mostra anteprime':'Nascondi anteprime',"_plToggleThumbs()")}</div>`;
+  if(hidden)return '<div class="sp-body">'+head+'</div>';
+  if(!S.savedPl)_plLoad();
+  const q=(S._plSearch||'').toLowerCase().trim();
+  return '<div class="sp-body">'+head+_plSavedHtml(q)+_plQueueHtml(q)+_plHistoryHtml(q)+'</div>';
+}
+
+// ── playlist salvate ──
+async function _plLoad(){
+  if(_plLoad.busy)return;_plLoad.busy=true;
+  try{
+    const r=window.maniac&&window.maniac.playlists?await window.maniac.playlists.list():{playlists:[]};
+    S.savedPl=r.playlists||[];
+    if(r.error)toast('Playlist salvate non leggibili: '+r.error);
+  }catch(_){S.savedPl=[];}
+  _plLoad.busy=false;
+  if(S.panel==='playlist')renderPanel();
+}
+async function _plStore(pl){
+  const r=await window.maniac.playlists.put(JSON.parse(JSON.stringify(pl)));
+  if(!r.ok){toast('Playlist non salvata: '+r.error);return false;}
+  S.savedPl=r.playlists;
+  if(S.panel==='playlist')renderPanel();
+  return true;
+}
+const _plById=id=>(S.savedPl||[]).find(p=>p.id===id);
+const _plItems=pl=>pl.players.flatMap(p=>p.items);
+function _plMeta(pl){
+  const it=_plItems(pl),sec=it.reduce((a,i)=>a+(+i.duration||0),0),all=it.length&&it.every(i=>+i.duration>0);
+  return [it.length===1?'1 file':it.length+' file',all?(sec>=3600?Math.floor(sec/3600)+' h '+String(Math.round(sec%3600/60)).padStart(2,'0'):Math.max(1,Math.round(sec/60))+' min'):'',pl.players.length>1?pl.players.length+' player':''].filter(Boolean).join(' · ');
+}
+function _plCoverHtml(pl){
+  if(S.hideThumbs&&S.hideThumbs.history)return '';
+  if(pl.cover&&pl.cover.data)return `<img src="${pl.cover.data}" alt="">`;
+  // Automatica: i primi quattro video (o quello aperto in ogni player della sessione).
+  let it=pl.players.length>1?pl.players.map(p=>p.items[p.idx||0]||p.items[0]):pl.players[0].items;
+  it=it.filter(i=>i&&i.path&&!/^[a-z]+:\/\//i.test(i.path)).slice(0,4);
+  if(it.length===3)it=it.slice(0,2);
+  return it.map(i=>{
+    let d=i.thumb||'';if(!d){try{d=localStorage.getItem(_thumbLsKey(i.path))||'';}catch(_){}}
+    return d?`<img src="${d}" alt="" loading="lazy">`:`<img alt="" data-recent-thumb="${_plEsc(i.path)}">`;
+  }).join('');
+}
+function _plSavedHtml(q){
+  const all=S.savedPl||[];
+  const list=all.filter(p=>!q||p.name.toLowerCase().includes(q)||_plItems(p).some(i=>(i.name||'').toLowerCase().includes(q)))
+    .sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const tools=iconBtn(_PL_IC.save,'Salva una playlist in riproduzione','plSaveDialog()')+iconBtn(_PL_IC.imp,'Importa da file (M3U, JSON)','plImport()');
+  const hide=!!(S.hideThumbs&&S.hideThumbs.history);
+  let b;
+  if(!list.length)b=`<div class="pls-empty">${q&&all.length?'Nessuna playlist salvata con questo nome.':'Premi + per salvare quello che stai guardando e ritrovarlo qui.'}</div>`;
+  else b=`<div class="spl-grid${hide?' plain':''}">`+list.map(p=>{
+    const n=_plItems(p).length,cov=_plCoverHtml(p),k=p.cover&&p.cover.data?1:Math.min(4,(cov.match(/<img/g)||[]).length);
+    return `<div class="spl" tabindex="0" role="button" data-pl="${p.id}" title="Riproduci «${_plEsc(p.name)}»" onclick="plPlay('${p.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();plPlay('${p.id}')}" oncontextmenu="plMenu(event,'${p.id}')" ondragover="_plCoverDrag(event,1)" ondragleave="_plCoverDrag(event,0)" ondrop="_plCoverDrop(event,'${p.id}')">
+      ${hide?'':`<div class="spl-c n${k}">${cov}<span class="spl-n">${n}</span></div>`}
+      <div class="spl-i"><div class="spl-nm">${_plEsc(p.name)}</div><div class="spl-mt">${_plMeta(p)}</div></div>
+      <button class="spl-more" title="Altro" onclick="event.stopPropagation();plMenu(event,'${p.id}')">${_PL_IC.more}</button>
+    </div>`;}).join('')+'</div>';
+  return _plSection('saved','Playlist salvate',all.length||'',tools,b);
+}
+function plMenu(e,id){
+  e.preventDefault();e.stopPropagation();
+  const pl=_plById(id);if(!pl)return;
+  const it=(txt,fn,cls)=>`<div class="ctx-item ${cls||''}" onclick="hideCtx();${fn}">${txt}</div>`;
+  let h=it('Riproduci',`plPlay('${id}')`);
+  if(pl.players.length===1)for(let i=0;i<4;i++)h+=it('Riproduci nel player '+(i+1),`plPlay('${id}',${i})`);
+  h+=it('Aggiungi in coda al player '+(S.activePlayer+1),`plEnqueue('${id}')`)+'<div class="ctx-sep"></div>';
+  h+=it('Cambia anteprima…',`plCoverDialog('${id}')`)+it('Rinomina…',`plRename('${id}')`);
+  if((P(S.activePlayer).playlist||[]).some(f=>f&&!f._live))h+=it('Aggiorna con la coda del player '+(S.activePlayer+1),`plUpdateFromQueue('${id}')`);
+  h+=it('Esporta su file…',`plExport('${id}')`)+'<div class="ctx-sep"></div>'+it('Elimina playlist',`plRemove('${id}')`,'danger');
+  const ctx=$('ctxMenu');ctx.innerHTML=h;ctx.classList.add('show');
+  const r=e.currentTarget&&e.type==='click'?e.currentTarget.getBoundingClientRect():null;
+  _clampPopover(ctx,r?r.left:e.clientX,r?r.bottom+4:e.clientY,r||{top:e.clientY,bottom:e.clientY});
+}
+const _plToFile=i=>{const f=newFile(i.name,mkUrl(i.path,i.url),i.path);if(i.duration)f.duration=i.duration;return f;};
+function plPlay(id,pid){
+  const pl=_plById(id);if(!pl||!_plItems(pl).length)return;
+  const before=S.multi,multi=pl.players.length>1&&pid==null;
+  let slots;
+  if(multi){
+    S.multi=Math.max(...pl.players.map(p=>p.pid))+1;
+    slots=pl.players.map(p=>({pid:p.pid,items:p.items,idx:p.idx||0}));
+  }else{
+    const t=pid==null?(S.activePlayer||0):pid;
+    if(t>=S.multi)S.multi=t+1;
+    slots=[{pid:t,items:_plItems(pl),idx:0}];
+  }
+  if(S.multi!==before)renderMultiDots();
+  ensurePlayers(S.multi);
+  const undo=_queueSnapshot(slots.map(s=>s.pid));
+  slots.forEach(s=>{
+    const p=P(s.pid);
+    p.playlist=s.items.map(_plToFile);
+    p.idx=multi?Math.min(s.idx,p.playlist.length-1):_shuffleStart(p,0);
+  });
+  if(!multi)S.activePlayer=slots[0].pid;
+  renderGrid();
+  setTimeout(()=>slots.forEach(s=>{try{loadFileIntoPlayer(s.pid);}catch(_){}}),120);
+  closePanel();
+  toast('«'+pl.name+'» in riproduzione',undo.length?{label:'Annulla',run:()=>{if(S.multi!==before){S.multi=before;renderMultiDots();}_restoreQueues(undo,true);}}:null);
+}
+function plEnqueue(id){
+  const pl=_plById(id);if(!pl)return;
+  const p=P(S.activePlayer),was=p.playlist.length,add=_plItems(pl).map(_plToFile);
+  p.playlist.push(...add);
+  if(!was){p.idx=_shuffleStart(p,0);renderGrid();loadFileIntoPlayer(p.id);}
+  toast(add.length+' file aggiunti al player '+(S.activePlayer+1));
+  renderPanel();
+}
+async function plRename(id){
+  const pl=_plById(id);if(!pl)return;
+  const n=await themedPrompt({title:'Rinomina playlist',message:'',value:pl.name});
+  if(n&&n!==pl.name)_plStore({...pl,name:n.slice(0,120)});
+}
+async function plRemove(id){
+  const pl=_plById(id);if(!pl)return;
+  const r=await window.maniac.playlists.remove(id);
+  if(!r.ok){toast('Playlist non eliminata: '+r.error);return;}
+  S.savedPl=r.playlists;renderPanel();
+  toast('Playlist «'+pl.name+'» eliminata. I video restano al loro posto.',{label:'Annulla',run:()=>_plStore(pl)});
+}
+async function plUpdateFromQueue(id){
+  const pl=_plById(id);if(!pl)return;
+  const old=JSON.parse(JSON.stringify(pl)),src=_plFromPlayers([S.activePlayer]);
+  if(!src.length)return;
+  if(await _plStore({...pl,players:src.map(s=>({...s,pid:0})),updated:Date.now()}))
+    toast('«'+pl.name+'» aggiornata: '+src[0].items.length+' file',{label:'Annulla',run:()=>_plStore(old)});
+}
+async function plExport(id){
+  const pl=_plById(id);if(!pl)return;
+  const pack=i=>({name:i.name,path:i.path||i.url,duration:i.duration,tags:[]});
+  const r=await API.savePlaylist(pl.players.length>1?{version:1,playlists:pl.players.map(p=>({idx:p.pid,items:p.items.map(pack)}))}:_plItems(pl).map(pack));
+  if(!r.canceled)toast('Esportata: '+r.filePath);
+}
+async function plImport(){
+  const r=await API.importPlaylist();
+  if(r.error){toast('File non leggibile: '+r.error);return;}
+  if(r.canceled||!r.items)return;
+  const raw=r.items,ok=i=>i&&(i.path||i.url);
+  const clean=l=>(l||[]).filter(ok).map(i=>({name:i.name||String(i.path||i.url).split(/[\\/]/).pop(),path:i.path||null,url:i.path?'':i.url,duration:+i.duration||0}));
+  const players=(Array.isArray(raw)?[{pid:0,items:clean(raw)}]:Array.isArray(raw.playlists)?raw.playlists.map(p=>({pid:Math.min(3,p.idx|0),items:clean(p.items)})):[{pid:0,items:clean(raw.items)}]).filter(p=>p.items.length).map(p=>({...p,idx:0}));
+  if(!players.length){toast('Nessun file in questa playlist');return;}
+  const pl=_plNew(r.name||'Playlist importata',players);
+  if(await _plStore(pl))toast('Importata «'+pl.name+'»: '+_plItems(pl).length+' file');
+}
+function _plNew(name,players){
+  return {id:'pl_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:name.slice(0,120),created:Date.now(),updated:Date.now(),players,cover:null};
+}
+function _plFromPlayers(pids){
+  return pids.map(i=>{
+    const p=P(i),cur=p.playlist[p.idx],fs=p.playlist.filter(f=>f&&!f._live&&(f.path||/^https?:/i.test(f.url||'')));
+    return {pid:i,idx:Math.max(0,fs.indexOf(cur)),items:fs.map(f=>({name:f.name,path:f.path||null,url:f.path?'':f.url,duration:f.duration||0}))};
+  }).filter(p=>p.items.length);
+}
+function _plSuggest(players){
+  const dirs=new Set(players.flatMap(p=>p.items).map(i=>i.path?i.path.replace(/[\\/][^\\/]+$/,''):''));
+  if(dirs.size===1){const d=[...dirs][0].split(/[\\/]/).pop();if(d&&!/^[a-z]:$/i.test(d))return d;}
+  const d=new Date();return 'Playlist del '+d.getDate()+'/'+(d.getMonth()+1);
+}
+// Salva: dalla coda di un player, di tutti insieme, oppure da una voce della cronologia (opts.players).
+function plSaveDialog(opts){
+  opts=opts||{};closeMenus();
+  const avail=opts.players?[]:_playersWithQueue().filter(i=>_plFromPlayers([i]).length);
+  if(!opts.players&&!avail.length){toast('Nessun player ha una playlist da salvare');return;}
+  let sel=avail.includes(opts.pid)?opts.pid:avail.includes(S.activePlayer)?S.activePlayer:avail[0];
+  const get=()=>opts.players||_plFromPlayers(sel==='all'?avail:[sel]);
+  const ov=document.createElement('div');ov.className='mdl-ov';
+  ov.innerHTML=`<div class="mdl" role="dialog" aria-modal="true" aria-label="Salva playlist">
+    <div class="mdl-ttl">Salva playlist</div>
+    ${avail.length>1?`<div class="spl-src">${avail.map(i=>`<button data-s="${i}">Player ${i+1}</button>`).join('')}<button data-s="all">Tutti insieme</button></div>`:''}
+    <input class="spl-name" type="text" maxlength="120" aria-label="Nome della playlist">
+    <div class="mdl-msg spl-info"></div>
+    <div class="mdl-btns">${opts.players?'':'<button class="mdl-btn" data-act="file" style="margin-right:auto">Esporta su file…</button>'}<button class="mdl-btn" data-act="no">Annulla</button><button class="mdl-btn primary" data-act="ok">Salva</button></div></div>`;
+  const inp=ov.querySelector('.spl-name');let typed=false;
+  const upd=()=>{
+    const pl=get(),n=pl.reduce((a,p)=>a+p.items.length,0);
+    ov.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===String(sel)));
+    if(!typed)inp.value=opts.name||_plSuggest(pl);
+    ov.querySelector('.spl-info').textContent=n+' file'+(pl.length>1?' in '+pl.length+' player: si riaprono tutti insieme.':'.');
+  };
+  const close=()=>ov.remove();
+  ov.onclick=async e=>{
+    if(e.target===ov)return close();
+    const s=e.target.closest('[data-s]'),a=e.target.closest('[data-act]');
+    if(s){sel=s.dataset.s==='all'?'all':+s.dataset.s;upd();return;}
+    if(!a)return;
+    if(a.dataset.act==='no')return close();
+    if(a.dataset.act==='file'){close();return act_exportPlaylist(sel);}
+    const name=inp.value.trim();if(!name){inp.focus();return;}
+    if(!S.savedPl)await _plLoad();
+    const same=(S.savedPl||[]).find(p=>p.name.toLowerCase()===name.toLowerCase());
+    if(same&&!await themedConfirm({title:'Sostituire la playlist?',message:'«'+same.name+'» esiste già. Prende i file di adesso e tiene la sua anteprima.',confirmText:'Sostituisci'}))return;
+    const pl=same?{...same,players:get(),updated:Date.now()}:_plNew(name,get());
+    if(await _plStore(pl)){close();toast('Playlist salvata: '+pl.name);}
+  };
+  inp.addEventListener('input',()=>{typed=true;});
+  ov.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close();else if(e.key==='Enter'&&e.target===inp)ov.querySelector('[data-act="ok"]').click();});
+  document.body.appendChild(ov);upd();
+  requestAnimationFrame(()=>{ov.classList.add('show');inp.focus();inp.select();});
+}
+function plSaveFromHistory(ts){
+  const e=(S.history||[]).find(h=>h&&h.ts===ts);if(!e)return;
+  const snap=(e.snapshot||[]).filter(s=>s&&Array.isArray(s.files)&&s.files.length);
+  const players=(snap.length?snap.map(s=>({pid:s.playerId||0,idx:s.idx||0,items:s.files})):[{pid:0,idx:0,items:[e]}])
+    .map(p=>({...p,items:p.items.filter(f=>f.path||/^https?:/i.test(f.url||'')).map(f=>({name:f.name,path:f.path||null,url:f.path?'':f.url,duration:f.duration||0}))})).filter(p=>p.items.length);
+  if(!players.length){toast('Questa voce non ha file da salvare');return;}
+  plSaveDialog({players,name:players.length===1&&players[0].items.length===1?(e.name||'').replace(/\.[^.]+$/,''):''});
+}
+
+// ── anteprima della playlist: immagine dal PC o un momento preciso di un video ──
+const _PL_CW=640,_PL_CH=360;
+function _plDrawCover(src,w,h){
+  const c=document.createElement('canvas');c.width=_PL_CW;c.height=_PL_CH;
+  const k=Math.max(_PL_CW/w,_PL_CH/h),x=c.getContext('2d');
+  x.imageSmoothingQuality='high';
+  x.drawImage(src,(_PL_CW-w*k)/2,(_PL_CH-h*k)/2,w*k,h*k);
+  return c.toDataURL('image/jpeg',0.82);
+}
+async function _plCoverFromFile(file){
+  const bmp=await createImageBitmap(file);
+  try{return _plDrawCover(bmp,bmp.width,bmp.height);}finally{bmp.close();}
+}
+function _plCoverDrag(e,on){
+  if(!e.dataTransfer||![...e.dataTransfer.items||[]].some(i=>i.kind==='file'&&i.type.startsWith('image/')))return;
+  e.preventDefault();e.stopPropagation();e.currentTarget.classList.toggle('drop',!!on);
+}
+async function _plCoverDrop(e,id){
+  const f=[...e.dataTransfer.files||[]].find(x=>x.type.startsWith('image/'));if(!f)return;
+  e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('drop');
+  const pl=_plById(id);if(!pl)return;
+  try{await _plStore({...pl,cover:{data:await _plCoverFromFile(f)}});}catch(_){toast('Immagine non leggibile');}
+}
+function plCoverDialog(id){
+  const pl=_plById(id);if(!pl)return;
+  const vids=_plItems(pl).filter(i=>i.path&&!/^[a-z]+:\/\//i.test(i.path)).slice(0,60);
+  let img=(pl.cover&&pl.cover.data)||null,mode=img?'img':'auto';
+  const ov=document.createElement('div');ov.className='mdl-ov';
+  ov.innerHTML=`<div class="mdl spl-dlg" role="dialog" aria-modal="true" aria-label="Anteprima della playlist">
+    <div class="mdl-ttl">Anteprima di «${_plEsc(pl.name)}»</div>
+    <div class="spl-prev"><img alt=""><video muted playsinline preload="auto"></video><div class="spl-c"></div></div>
+    <input class="spl-time" type="range" min="0" max="1000" value="250" aria-label="Momento del video">
+    <div class="spl-src"><button data-m="auto">Automatica</button><button data-m="pick">Immagine dal PC…</button></div>
+    ${vids.length?`<div class="mdl-msg">Oppure scegli un video e scorri fino al momento giusto:</div><div class="spl-vids">${vids.map((v,i)=>{let d='';try{d=localStorage.getItem(_thumbLsKey(v.path))||'';}catch(_){}
+      return `<button data-v="${i}" title="${_plEsc(v.name)}">${d?`<img src="${d}" alt="">`:`<img alt="" data-recent-thumb="${_plEsc(v.path)}">`}<span>${_plEsc(v.name)}</span></button>`;}).join('')}</div>`:''}
+    <input type="file" accept="image/*" hidden>
+    <div class="mdl-btns"><button class="mdl-btn" data-act="no">Annulla</button><button class="mdl-btn primary" data-act="ok">Usa questa</button></div></div>`;
+  const $q=s=>ov.querySelector(s),im=$q('.spl-prev>img'),v=$q('video'),au=$q('.spl-prev>.spl-c'),tm=$q('.spl-time'),fi=$q('input[type=file]');
+  const show=()=>{
+    im.style.display=mode==='img'?'':'none';v.style.display=mode==='vid'?'':'none';au.style.display=mode==='auto'?'':'none';
+    tm.style.visibility=mode==='vid'?'visible':'hidden';
+    ov.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='auto')===(mode==='auto')&&mode!=='vid'));
+    if(mode==='img')im.src=img;
+    if(mode==='auto'){au.innerHTML=_plCoverHtml({...pl,cover:null});au.className='spl-c n'+au.children.length;_populateRecentThumbs();}
+    if(mode!=='vid')ov.querySelectorAll('[data-v]').forEach(b=>b.classList.remove('on'));
+  };
+  const close=()=>{try{v.removeAttribute('src');v.load();}catch(_){}ov.remove();};
+  const seek=()=>{if(v.duration)v.currentTime=Math.min(v.duration-0.1,v.duration*tm.value/1000);};
+  v.addEventListener('loadedmetadata',seek);tm.addEventListener('input',seek);
+  v.addEventListener('error',()=>{if(mode==='vid')toast('Questo video non si apre qui: prova con un altro');});
+  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{img=await _plCoverFromFile(f);mode='img';show();}catch(_){toast('Immagine non leggibile');}};
+  ov.onclick=async e=>{
+    if(e.target===ov)return close();
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.m==='auto'){mode='auto';show();}
+    else if(b.dataset.m==='pick')fi.click();
+    else if(b.dataset.v){mode='vid';ov.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));v.src=mkUrl(vids[+b.dataset.v].path);show();}
+    else if(b.dataset.act==='no')close();
+    else if(b.dataset.act==='ok'){
+      let cover=null;
+      if(mode==='img')cover={data:img};
+      if(mode==='vid'){
+        if(v.readyState<2){toast('Aspetta che il video si carichi');return;}
+        try{cover={data:_plDrawCover(v,v.videoWidth,v.videoHeight)};}catch(_){toast('Fotogramma non leggibile');return;}
+      }
+      const cur=_plById(id);
+      if(cur&&await _plStore({...cur,cover}))close();
+    }
+  };
+  ov.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close();});
+  document.body.appendChild(ov);show();
+  requestAnimationFrame(()=>{ov.classList.add('show');$q('[data-act="ok"]').focus();});
+}
+
+// ── coda in riproduzione ──
+function _plQueueHtml(q){
+  const all=S.panelPlayer===-1;
+  if(!all&&!(S.panelPlayer>=0&&S.panelPlayer<4))S.panelPlayer=S.activePlayer||0;
+  const pids=all?_playersWithQueue():[S.panelPlayer].filter(i=>P(i));
+  const total=pids.reduce((a,i)=>a+P(i).playlist.length,0);
+  const showThumb=S.thumbs&&!(S.hideThumbs&&S.hideThumbs.history);
+  let rows='';
+  pids.forEach(pid=>P(pid).playlist.forEach((f,i)=>{
+    if(q&&!(f.name||'').toLowerCase().includes(q))return;
+    const p=P(pid),isFav=(S.favorites||[]).includes(f.name);
+    if(S._plFavOnly&&!isFav)return;
+    rows+=`<div class="pl-item ${i===p.idx?'active':''}" ondblclick="P(${pid}).idx=${i};loadFileIntoPlayer(${pid});renderPanel()" oncontextmenu="mediaOptionsCtx(event,{name:'${escApos(f.name||'')}',path:'${escApos(f.path||'')}',url:'${escApos(f.url||'')}'},${pid})">
+      ${all?`<span class="plq-dot" style="background:${PLAYER_COLORS[pid%4]}" title="Player ${pid+1}"></span>`:''}
+      <div class="pl-thumb ${showThumb?'show':''}">${f.thumb?`<img src="${f.thumb}" loading="lazy" decoding="async" onerror="this.style.display='none'">`:'<div class="pl-thumb-empty"></div>'}</div>
       <div class="pl-info">
-        <div class="pl-name">${f.name}</div>
+        <div class="pl-name">${_plEsc(f.name)}</div>
         <div class="pl-dur">${fmtTime(f.duration)}</div>
-        ${f.tags.length?'<div class="pl-tags">'+f.tags.map(tg=>{const c=getTagBg(tg.color);return `<span class="tag" style="background:${c}22;color:${c}">${tg.label}</span>`;}).join('')+'</div>':''}
+        ${(f.tags||[]).length?'<div class="pl-tags">'+f.tags.map(tg=>{const c=getTagBg(tg.color);return `<span class="tag" style="background:${c}22;color:${c}">${_plEsc(tg.label)}</span>`;}).join('')+'</div>':''}
       </div>
       <button class="pl-fav ${isFav?'on':''}" title="${t('favorites')||'Preferiti'}" onclick="event.stopPropagation();toggleFavorite('${escApos(f.name)}')" style="background:0;border:0;color:${isFav?'var(--ac)':'var(--t3)'};cursor:pointer;padding:4px 8px;display:inline-flex;align-items:center">${icon('heart',{size:'sm'})}</button>
     </div>`;
+  }));
+  const tools=total?iconBtn(icon('heart',{size:'sm'}),S._plFavOnly?'Mostra tutti':'Solo preferiti','S._plFavOnly=!S._plFavOnly;S.plOpen.queue=true;renderPanel()',S._plFavOnly?'background:var(--pd);border-color:var(--p);color:var(--p)':'')+iconBtn(_PL_IC.save,'Salva questa playlist',`plSaveDialog({pid:${all?S.activePlayer:S.panelPlayer}})`)+iconBtn(_PL_IC.clr,all?'Svuota le playlist di tutti i player':'Svuota questa playlist',all?'clearPlaylists()':`clearPlaylists([${S.panelPlayer}])`):'';
+  const body=rows?`<div class="plq-list" data-keep-scroll="queue">${rows}</div>`:`<div class="pls-empty">${!total?'Niente in riproduzione. Trascina qui i video.':S._plFavOnly?'Nessun preferito in questa coda.':'Nessun file con questo nome.'}</div>`;
+  return _plSection('queue','In riproduzione · '+(all?'tutti i player':'Player '+(S.panelPlayer+1)),total||'',tools,body);
+}
+
+// ── cronologia ──
+function _plHistoryHtml(q){
+  const hide=!!(S.hideThumbs&&S.hideThumbs.history), sort=S.histSort||'new', dir=_sortDir('hist');
+  const who=Number.isFinite(S.historyPlayer)&&S.historyPlayer<4?S.historyPlayer:-1;
+  let hist=(S.history||[]).filter(h=>h&&(who<0||h.playerId===who)&&(!q||(h.name||'').toLowerCase().includes(q)||(h.path||'').toLowerCase().includes(q)));
+  if(sort==='name')hist.sort((a,b)=>((a.name||'').localeCompare(b.name||''))*dir);
+  else if(dir>0)hist.reverse();
+  const tools=!(S.history||[]).length?'':
+    (S.multi>1||who>=0?panelPlayerBtn('history',{maxP:Math.max(S.multi||1,who+1)}):'')+
+    `<select onchange="_sortHandler('hist',this.value)" aria-label="${t('sortBy')||'Ordina per'}"><option value="new" ${sort==='new'?'selected':''}>Più recenti</option><option value="name" ${sort==='name'?'selected':''}>Nome</option></select>`+
+    iconBtn(dir>0?_PL_IC.up:_PL_IC.down,dir>0?'Ordine crescente':'Ordine decrescente',"_sortHandler('hist',S.histSort||'new')")+
+    iconBtn(_PL_IC.bin,t('clearHistory')||'Cancella tutta la cronologia','clearAllHistory()');
+  let b='';
+  if(!hist.length)b=`<div class="pls-empty">${q?'Nessun video con questo nome in cronologia.':who>=0?'Nessuna voce per il player '+(who+1)+'.':(t('noHistory')||'Nessuna voce in cronologia')}</div>`;
+  hist.forEach(e=>{
+    const d=new Date(e.ts),today=new Date().toDateString()===d.toDateString();
+    const when=(today?'':String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' ')+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const isMulti=e.snapshot&&e.snapshot.length>1;
+    let src=e.thumb||'';
+    if(!src&&e.path){try{src=localStorage.getItem(_thumbLsKey(e.path))||'';if(src)e.thumb=src;}catch(_){}}
+    const thumb=hide?'':src
+      ?`<img src="${src}" loading="lazy" decoding="async" style="width:48px;height:32px;object-fit:cover;border-radius:4px;margin-right:8px;flex-shrink:0" onerror="this.style.display='none'">`
+      :`<div style="width:48px;height:32px;border-radius:4px;margin-right:8px;flex-shrink:0;background:var(--s3)"></div>`;
+    const ts=e.ts,click=isMulti?`chooseRestoreModeByTs(${ts})`:`restoreHistoryByTs(${ts},false)`;
+    b+=`<div class="hist-item" style="display:flex;align-items:center;gap:6px;padding:8px 0;cursor:pointer" onclick="if(event.target.closest('.hist-btn'))return;${click}" oncontextmenu="mediaOptionsCtx(event,{name:'${escApos(e.name||'')}',path:'${escApos(e.path||'')}'})">
+      ${thumb}
+      <div class="hist-info" style="flex:1;min-width:0">
+        <div class="hist-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${_plEsc(e.name)}</div>
+        <div class="hist-meta" style="font-size:10px;color:var(--t3)">${when} · Player ${e.playerId+1}${isMulti?' · Multi '+e.layout:''}</div>
+      </div>
+      ${isMulti?`<button class="hist-btn" title="${t('restoreSession')||'Ripristina sessione (tutti i video)'}" onclick="restoreHistoryByTs(${ts},true)">${_histMultiDots(e.snapshot.length)}</button>`:''}
+      <button class="hist-btn" title="Salva come playlist" onclick="plSaveFromHistory(${ts})">${_PL_IC.save}</button>
+      <button class="hist-btn" title="${t('deleteEntry')||'Elimina voce'}" onclick="event.stopPropagation();deleteHistoryEntryByTs(${ts})">${_PL_IC.bin}</button>
+    </div>`;
   });
-  return'<div class="sp-body">'+h+'</div>';
+  return _plSection('history',t('history'),(S.history||[]).length?hist.length:'',tools,b);
 }
 
 // Dots per indicatore session multi in cronologia. Coerente con multi-button:
@@ -6780,67 +7179,6 @@ function _histMultiDots(n){
   return `<span class="multi-label" style="margin:0;${grid}">${dots}</span>`;
 }
 
-function renderHistory(){
-  const hide=!!(S.hideThumbs&&S.hideThumbs.history);
-  const histHidden=!!S.historyHidden;
-  const sort=S.histSort||'new';
-  const _hQ=(S._histSearch||'').toLowerCase();
-  const header='<div class="sp-body">'+
-    `<div class="sp-hdr-row" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-      <div style="flex:1;min-width:0">${renderSearchBar('histSearch','Cerca nella cronologia…',"S._histSearch=%v;renderPanel()",{value:S._histSearch||'',inline:true})}</div>
-      ${iconBtn(ICON_IMG, hide?'Mostra anteprime':'Nascondi anteprime', "toggleThumbs('history')")}
-      ${iconBtn(iconEye(!histHidden), histHidden?'Mostra elenco':'Nascondi elenco', "S.historyHidden=!S.historyHidden;renderPanel()")}
-    </div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
-      <span style="font-size:10px;color:var(--t3);line-height:var(--h-input);white-space:nowrap">${t('sortBy')||'Ordina per:'}</span>
-      <select onchange="_sortHandler('hist',this.value)" style="flex:1;min-width:0;height:var(--h-input);padding:0 8px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--t1);font-size:11px;box-sizing:border-box">
-        <option value="new" ${sort==='new'?'selected':''}>Più recenti</option>
-        <option value="name" ${sort==='name'?'selected':''}>Nome</option>
-      </select>
-      ${iconBtn(_sortDir('hist')>0?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M12 4v16M5 11l7-7 7 7"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M12 4v16M5 13l7 7 7-7"/></svg>',_sortDir('hist')>0?'Ordine crescente':'Ordine decrescente',"_sortHandler('hist',S.histSort||'new')")}
-    </div>`;
-  if(histHidden)return header+'</div>';
-  // Filtro per-player: se S.historyPlayer >= 0 mostra solo voci di quel player.
-  const _hpFilter=Number.isFinite(S.historyPlayer)?S.historyPlayer:-1;
-  let _baseHist=S.history;
-  if(_hpFilter>=0)_baseHist=_baseHist.filter(h=>h&&h.playerId===_hpFilter);
-  // Filtro testuale: cerca su nome + path
-  if(_hQ)_baseHist=_baseHist.filter(h=>h&&((h.name||'').toLowerCase().includes(_hQ)||(h.path||'').toLowerCase().includes(_hQ)));
-  if(!_baseHist.length)return header+`<div style="text-align:center;padding:40px 0;color:var(--t3);font-size:12px">${_hQ?'Nessun risultato per «'+_hQ.replace(/</g,'&lt;')+'»':(_hpFilter>=0?'Nessuna voce per Player '+(_hpFilter+1):(t('noHistory')||'Nessuna voce in cronologia'))}</div></div>`;
-  let h=header;
-  h+=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <span style="font-size:11px;color:var(--t3)">${_baseHist.length} ${t('entries')||'voci'}${_hpFilter>=0?' · Player '+(_hpFilter+1):''}</span>
-    <button class="reset-btn" style="background:var(--err);color:#fff;border:0;padding:6px 12px;font-size:11px" onclick="clearAllHistory()">${t('clearHistory')||'Cancella tutta'}</button>
-  </div>`;
-  let hist=[..._baseHist];
-  const _hd=_sortDir('hist');
-  if(sort==='name')hist.sort((a,b)=>((a.name||'').localeCompare(b.name||''))*_hd);
-  else if(sort==='new'){ if(_hd>0) hist.reverse(); /* asc = invertito */ }
-  hist.forEach((e,i)=>{
-    const d=new Date(e.ts);
-    const hhmm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    const isMulti=e.snapshot&&e.snapshot.length>1;
-    // Thumb: prova entry.thumb, poi cache LS se disponibile
-    let thumbSrc=e.thumb||'';
-    if(!thumbSrc && e.path){ try{ thumbSrc=localStorage.getItem(_thumbLsKey(e.path))||''; if(thumbSrc) e.thumb=thumbSrc; }catch(_){} }
-    const thumb=(!hide)?(thumbSrc
-      ?`<img src="${thumbSrc}" loading="lazy" decoding="async" style="width:48px;height:32px;object-fit:cover;border-radius:4px;margin-right:8px;flex-shrink:0" onerror="this.style.display='none'">`
-      :`<div style="width:48px;height:32px;border-radius:4px;margin-right:8px;flex-shrink:0;background:var(--s3);display:flex;align-items:center;justify-content:center;color:var(--t3)"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>`):'';
-    const _ts=e.ts;
-    const clickHandler=isMulti?`chooseRestoreModeByTs(${_ts})`:`restoreHistoryByTs(${_ts},false)`;
-    h+=`<div class="hist-item" style="display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bd);cursor:pointer" onclick="if(event.target.closest('.hist-btn'))return;${clickHandler}" oncontextmenu="mediaOptionsCtx(event,{name:'${escApos(e.name||'')}',path:'${escApos(e.path||'')}'})">
-      ${thumb}
-      <div class="hist-info" style="flex:1;min-width:0">
-        <div class="hist-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${e.name}</div>
-        <div class="hist-meta" style="font-size:10px;color:var(--t3)">${hhmm} · Player ${e.playerId+1}${isMulti?' · Multi '+e.layout:''}</div>
-      </div>
-      <button class="hist-btn" title="${e.snapshot&&e.snapshot.length>1?(t('restoreSession')||'Ripristina sessione (tutti i video)'):'Sessione singola'}" ${isMulti?`onclick="restoreHistoryByTs(${_ts},true)"`:''} style="background:0;border:0;cursor:${isMulti?'pointer':'default'};padding:4px;display:inline-flex;align-items:center;justify-content:center">${_histMultiDots(e.snapshot?e.snapshot.length:1)}</button>
-      <button class="hist-btn" title="${t('deleteEntry')||'Elimina voce'}" onclick="event.stopPropagation();deleteHistoryEntryByTs(${_ts})" style="background:0;border:0;color:var(--err);cursor:pointer;padding:4px"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
-    </div>`;
-  });
-  h+='</div>';
-  return h;
-}
 // G11: Export Frame modal
 function openExportFrameModal(pid){
   const p=P(pid);const vid=p&&p.vidEl;if(!vid||!vid.videoWidth){toast('Nessun video');return;}
@@ -13816,7 +14154,7 @@ async function _loApplyTagsOnly(list){
   }
 }
 // Performer riconosciuti che Maniac ancora non conosce: entrano fra gli elementi
-// analizzati con la foto di StashDB, così compaiono in Esplora e nei filtri.
+// analizzati con la foto di StashDB, così compaiono in Analizza e nei filtri.
 async function _loAddPerformers(pairs){
   const ai=window.maniac&&window.maniac.ai&&window.maniac.ai.entityDb;
   const sdb=window.maniac&&window.maniac.stashdb;
@@ -14545,238 +14883,7 @@ function renderTags(){
   return h;
 }
 
-// G17: Favorites dedicated panel
-// ═══ F2: Esplora — unifica Preferiti + Tags + Elementi ═══
-function openExplorePanel(presetView){
-  // presetView: 'all'|'favorites'|'tags'|'elements'
-  S._exploreView=presetView||'all';
-  if(presetView==='favorites')S.exploreFavOnly=true;
-  openPanel('explore');
-}
-
-// Toggle preferiti per ELEMENTI analizzati (oltre ai file già supportati in S.favorites)
-function toggleElementFavorite(id){
-  S.elementFavorites=S.elementFavorites||[];
-  const i=S.elementFavorites.indexOf(id);
-  if(i>=0)S.elementFavorites.splice(i,1); else S.elementFavorites.push(id);
-  saveConfig&&saveConfig();
-  if(S.panel==='explore')renderPanel();
-}
-function isElementFavorite(id){return (S.elementFavorites||[]).includes(id);}
-
-function renderExplore(){
-  S._exploreView=S._exploreView||'all';
-  S.analysisElements=S.analysisElements||[];
-  S.favorites=S.favorites||[];
-  S.exploreFavOnly=!!S.exploreFavOnly;
-  S.exploreTagFilter=S.exploreTagFilter||[];
-  const _q=(S._exploreSearch||'').toLowerCase();
-  const _favHide=!!(S.hideThumbs&&S.hideThumbs.explore);
-  const _favListHidden=!!S.exploreHidden;
-  const _favSearch=renderSearchBar('exploreSearch','Cerca tag, elementi, file…',"S._exploreSearch=%v;renderPanel()",{value:S._exploreSearch||'',inline:true});
-  const _favElSel=elementSelector('explore');
-  const _favBView=viewModeCycleBtn('explore',{defaultMode:'grid'});
-  const _favBList=iconBtn(iconEye(!_favListHidden),_favListHidden?'Mostra elenco':'Nascondi elenco',"S.exploreHidden=!S.exploreHidden;renderPanel()");
-  const _favBThumb=iconBtn(ICON_IMG,_favHide?'Mostra anteprime':'Nascondi anteprime',"toggleThumbs('explore')");
-  // Star toggle (filtro solo preferiti)
-  const _starBtn=iconBtn(
-    `<svg viewBox="0 0 24 24" fill="${S.exploreFavOnly?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" width="14" height="14"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`,
-    S.exploreFavOnly?'Mostra tutti — clic per nascondere':'Mostra solo preferiti',
-    "S.exploreFavOnly=!S.exploreFavOnly;saveConfig();renderPanel()",
-    S.exploreFavOnly?'background:var(--pd);border-color:var(--p);color:var(--p)':''
-  );
-  // Tag filter dropdown
-  const allTagsList=(typeof allTags==='function'?allTags():[]);
-  const tagOptionsHtml=allTagsList.map(tc=>{
-    const checked=(S.exploreTagFilter||[]).includes(tc.label);
-    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;color:var(--t1);font-size:11px${checked?';background:var(--pd)':''}" onmouseover="this.style.background='var(--s3)'" onmouseout="this.style.background='${checked?'var(--pd)':'transparent'}'">
-      <input type="checkbox" ${checked?'checked':''} onchange="_exploreToggleTag('${escApos(tc.label)}')">
-      <span style="width:10px;height:10px;border-radius:2px;background:${tc.color||'#7B5EA7'}"></span>
-      <span>${(tc.label||'').replace(/</g,'&lt;')}</span>
-    </label>`;
-  }).join('');
-  const tagFilterCount=(S.exploreTagFilter||[]).length;
-  const _tagBtn=`<button class="reset-btn" onclick="_exploreToggleTagDD()" title="Filtra per tag" style="position:relative;height:var(--h-input);min-width:var(--h-input);padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:${tagFilterCount?'var(--pd)':'var(--s2)'};border:1px solid ${tagFilterCount?'var(--p)':'var(--bd)'};border-radius:6px;color:${tagFilterCount?'var(--p)':'var(--t1)'};font-size:11px;font-weight:600;cursor:pointer">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="14" height="14"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/></svg>
-    ${tagFilterCount?`<span style="font:700 9px/1 'Inter';background:var(--p);color:#fff;border-radius:8px;padding:1px 5px">${tagFilterCount}</span>`:''}
-  </button>
-  <div id="exploreTagDD" style="display:none;position:absolute;right:14px;top:120px;z-index:9000;background:var(--s1);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);min-width:220px;max-height:340px;overflow:auto">
-    ${allTagsList.length?tagOptionsHtml:'<div style="padding:14px;color:var(--t3);font-size:11px;text-align:center">Nessun tag definito</div>'}
-    ${(S.exploreTagFilter||[]).length?'<div style="border-top:1px solid var(--bd);padding:6px"><button class="reset-btn" style="width:100%;font-size:11px" onclick="S.exploreTagFilter=[];renderPanel()">Pulisci filtri tag</button></div>':''}
-  </div>`;
-
-  const _exZoom=Math.max(80,Math.min(280,+S.exploreZoom||140));
-  let h='<div class="sp-body" style="padding:12px">';
-  h+=`<div class="sp-hdr-row" style="display:flex;align-items:center;gap:8px;padding:4px 0 8px;position:relative">
-    <div style="flex:1;min-width:0;position:relative">${_favSearch}<div id="exploreAutoSug" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:100;background:var(--s1);border:1px solid var(--bd);border-radius:6px;margin-top:4px;max-height:240px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)"></div></div>
-    ${_starBtn}${_tagBtn}${_favElSel}${_favBView}${_favBList}${_favBThumb}
-  </div>
-  ${(S.exploreViewMode||'grid')==='grid'?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-    <span style="font-size:11px;color:var(--t3)">Dimensione card</span>
-    <input type="range" min="80" max="280" step="10" value="${_exZoom}" oninput="S.exploreZoom=+this.value;document.documentElement.style.setProperty('--explore-card',this.value+'px');document.getElementById('exploreZoomV').textContent=this.value+'px';saveConfig()" style="flex:1">
-    <span id="exploreZoomV" style="font-size:11px;color:var(--t3);min-width:48px;text-align:right">${_exZoom}px</span>
-  </div>`:''}`;
-  // Tabs (Tutti/Elementi/File)
-  const tab=S._exploreView||'all';
-  h+=`<div class="pl-pswitch" style="margin-bottom:10px">
-    ${pchipBtn('Tutto',tab==='all',"S._exploreView='all';renderPanel()")}
-    ${pchipBtn('Elementi',tab==='elements',"S._exploreView='elements';renderPanel()")}
-    ${pchipBtn('File',tab==='files',"S._exploreView='files';renderPanel()")}
-  </div>`;
-  if(_favListHidden){h+='</div>';return h;}
-
-  // 1) ELEMENTI (analyzed entities)
-  let elements=S.analysisElements.filter(e=>!e.hidden);
-  const kindF=S.exploreKindFilter||'all';
-  if(kindF!=='all')elements=elements.filter(e=>(e.type||'face')===kindF);
-  if(S.exploreFavOnly)elements=elements.filter(e=>isElementFavorite(e.id));
-  if((S.exploreTagFilter||[]).length){
-    const labels=new Set(S.exploreTagFilter);
-    elements=elements.filter(e=>(e.tags||[]).some(t=>labels.has(t.label)));
-  }
-  if(_q)elements=elements.filter(e=>(e.name||'').toLowerCase().includes(_q)||(e.type||'').toLowerCase().includes(_q));
-
-  // 2) FILE (favorites + tagged + matching search)
-  const allFlat=[];
-  S.players.forEach(p=>p&&(p.playlist||[]).forEach(f=>allFlat.push(f)));
-  let files=allFlat;
-  if(S.exploreFavOnly)files=files.filter(f=>S.favorites.includes(f.name));
-  if((S.exploreTagFilter||[]).length){
-    const labels=new Set(S.exploreTagFilter);
-    files=files.filter(f=>(f.tags||[]).some(t=>labels.has(t.label)));
-  }
-  if(_q)files=files.filter(f=>(f.name||'').toLowerCase().includes(_q)||(f.tags||[]).some(t=>(t.label||'').toLowerCase().includes(_q)));
-
-  const showElements=tab==='all'||tab==='elements';
-  const showFiles=tab==='all'||tab==='files';
-
-  if(showElements){
-    h+=`<div class="section-label" style="margin:8px 0 6px">Elementi (${elements.length})</div>`;
-    if(!elements.length){h+='<div style="text-align:center;color:var(--t3);font-size:11px;padding:20px 0">Nessun elemento</div>';}
-    else if((S.exploreViewMode||'grid')==='grid'){
-      h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--explore-card,${_exZoom}px),1fr));gap:8px">`;
-      elements.forEach(el=>{
-        const isFav=isElementFavorite(el.id);
-        const _showThumb=!_favHide&&el.thumb;
-        const ic=_showThumb?`<img src="${el.thumb}" loading="lazy" decoding="async" style="width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#000">`:`<div style="width:100%;aspect-ratio:1;background:var(--s3);display:flex;align-items:center;justify-content:center;color:var(--t3)">${icon(({face:'userFocus',music:'music',place:'place',object:'object',animal:'animal',genre:'genre',category:'category'}[el.type||'face']||'category'),{size:'lg'})}</div>`;
-        h+=`<div class="fav-cell" style="border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:var(--s2);position:relative" oncontextmenu="event.preventDefault();aiElementMenu&&aiElementMenu('${escApos(el.id)}',event)" ondblclick="aiOpenElement&&aiOpenElement('${escApos(el.id)}')" title="${(el.name||'').replace(/"/g,'&quot;')}">
-          ${ic}
-          <button title="${isFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" onclick="event.stopPropagation();toggleElementFavorite('${escApos(el.id)}')" style="position:absolute;top:4px;right:4px;background:0;border:0;color:${isFav?'#FFB836':'#fff'};cursor:pointer;padding:2px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))">
-            <svg viewBox="0 0 24 24" fill="${isFav?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" width="12" height="12"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-          </button>
-          <div style="padding:6px;font-size:10px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(el.name||'').replace(/</g,'&lt;')}</div>
-          <div style="padding:0 6px 6px;font-size:9px;color:var(--t3)">${el.type||'performer'} · ${(el.files||[]).length}</div>
-        </div>`;
-      });
-      h+='</div>';
-    } else {
-      elements.forEach(el=>{
-        const isFav=isElementFavorite(el.id);
-        h+=`<div class="pl-item" style="display:flex;align-items:center;gap:8px" ondblclick="aiOpenElement&&aiOpenElement('${escApos(el.id)}')" oncontextmenu="event.preventDefault();aiElementMenu&&aiElementMenu('${escApos(el.id)}',event)">
-          ${(!_favHide&&el.thumb)?`<img src="${el.thumb}" loading="lazy" decoding="async" style="width:40px;height:40px;border-radius:4px;object-fit:cover;flex:0 0 40px;background:#000">`:`<div style="width:40px;height:40px;flex:0 0 40px;border-radius:4px;background:var(--s3);display:flex;align-items:center;justify-content:center">${icon('user',{size:'sm'})}</div>`}
-          <div class="pl-info" style="flex:1;min-width:0"><div class="pl-name">${(el.name||'').replace(/</g,'&lt;')}</div><div class="pl-dur" style="color:var(--t3)">${el.type||'face'} · ${(el.files||[]).length} file</div></div>
-          <button title="${isFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" onclick="event.stopPropagation();toggleElementFavorite('${escApos(el.id)}')" style="background:0;border:0;color:${isFav?'#FFB836':'var(--t3)'};cursor:pointer;padding:4px"><svg viewBox="0 0 24 24" fill="${isFav?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" width="14" height="14"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></button>
-        </div>`;
-      });
-    }
-  }
-
-  if(showFiles){
-    h+=`<div class="section-label" style="margin:14px 0 6px">File (${files.length})</div>`;
-    if(!files.length){h+='<div style="text-align:center;color:var(--t3);font-size:11px;padding:20px 0">Nessun file</div>';}
-    else if((S.exploreViewMode||'grid')==='grid'){
-      h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--explore-card,${_exZoom}px),1fr));gap:8px">`;
-      files.forEach(f=>{
-        let thumb=_favHide?'':(f.thumb||'');
-        if(!_favHide&&!thumb&&f.path){try{const ls=localStorage.getItem(_thumbLsKey(f.path));if(ls){thumb=ls;f.thumb=ls;}else{_thumbQueueAdd(f);}}catch(e){}}
-        const safePath=escApos(f.path||''),safeName=escApos(f.name||'');
-        const imgHtml=thumb?`<img src="${thumb}" loading="lazy" decoding="async" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000" onerror="_thumbImgRetry(this,'${safePath}')">`:`<div style="width:100%;aspect-ratio:16/9;background:#0a0a12;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:10px">—</div>`;
-        const isFav=S.favorites.includes(f.name);
-        h+=`<div class="fav-cell" style="border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:var(--s2);position:relative" onclick="playByName('${safeName}')" oncontextmenu="mediaOptionsCtx(event,{name:'${safeName}',path:'${safePath}'})" title="${(f.name||'').replace(/"/g,'&quot;')}">
-          ${imgHtml}
-          <button title="${isFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" onclick="event.stopPropagation();toggleFavorite('${safeName}')" style="position:absolute;top:4px;right:4px;background:0;border:0;color:${isFav?'#FFB836':'#fff'};cursor:pointer;padding:2px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))"><svg viewBox="0 0 24 24" fill="${isFav?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" width="12" height="12"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></button>
-          <div style="padding:6px;font-size:10px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(f.name||'').replace(/</g,'&lt;')}</div>
-        </div>`;
-      });
-      h+='</div>';
-    } else {
-      files.forEach(f=>{
-        const isFav=S.favorites.includes(f.name);
-        const safePath=escApos(f.path||''),safeName=escApos(f.name||'');
-        h+=`<div class="pl-item" style="cursor:pointer;display:flex;align-items:center;gap:8px" ondblclick="playByName('${safeName}')" oncontextmenu="mediaOptionsCtx(event,{name:'${safeName}',path:'${safePath}'})">
-          <div class="pl-info" style="flex:1;min-width:0"><div class="pl-name">${(f.name||'').replace(/</g,'&lt;')}</div>${(f.tags||[]).length?'<div class="pl-tags">'+f.tags.map(tg=>`<span class="tag tag-${tg.color}">${(tg.label||'').replace(/</g,'&lt;')}</span>`).join('')+'</div>':''}</div>
-          <button title="${isFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" onclick="event.stopPropagation();toggleFavorite('${safeName}')" style="background:0;border:0;color:${isFav?'#FFB836':'var(--t3)'};cursor:pointer;padding:4px"><svg viewBox="0 0 24 24" fill="${isFav?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" width="14" height="14"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></button>
-        </div>`;
-      });
-    }
-  }
-  h+='</div>';
-  // Wiring autosuggest dopo il render
-  setTimeout(()=>_wireExploreAutoSuggest(),20);
-  return h;
-}
-function _wireExploreAutoSuggest(){
-  const inp=document.getElementById('exploreSearch'); if(!inp)return;
-  const dd=document.getElementById('exploreAutoSug'); if(!dd)return;
-  if(inp.dataset._asWired)return;
-  inp.dataset._asWired='1';
-  const update=()=>{
-    const q=(inp.value||'').toLowerCase().trim();
-    if(q.length<2){dd.style.display='none';return;}
-    const tags=(typeof allTags==='function'?allTags():[]).filter(t=>(t.label||'').toLowerCase().includes(q)).slice(0,5);
-    const elems=(S.analysisElements||[]).filter(e=>!e.hidden&&((e.name||'').toLowerCase().includes(q))).slice(0,5);
-    const flatFiles=[];
-    S.players.forEach(p=>p&&(p.playlist||[]).forEach(f=>flatFiles.push(f)));
-    const files=flatFiles.filter(f=>(f.name||'').toLowerCase().includes(q)).slice(0,5);
-    if(!tags.length&&!elems.length&&!files.length){dd.style.display='none';return;}
-    let html='';
-    if(tags.length){
-      html+='<div style="font:600 9px/1 \'Inter\';color:var(--t3);text-transform:uppercase;letter-spacing:.06em;padding:8px 10px 4px">Tag</div>';
-      tags.forEach(t=>{
-        html+=`<div class="ctx-item" style="padding:6px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;color:var(--t1)" onmouseover="this.style.background='var(--s3)'" onmouseout="this.style.background='transparent'" onclick="S.exploreTagFilter=['${escApos(t.label)}'];document.getElementById('exploreSearch').value='';document.getElementById('exploreAutoSug').style.display='none';renderPanel()"><span style="width:8px;height:8px;border-radius:2px;background:${t.color||'#7B5EA7'}"></span>${(t.label||'').replace(/</g,'&lt;')}</div>`;
-      });
-    }
-    if(elems.length){
-      html+='<div style="font:600 9px/1 \'Inter\';color:var(--t3);text-transform:uppercase;letter-spacing:.06em;padding:8px 10px 4px;border-top:1px solid var(--bd)">Elementi</div>';
-      elems.forEach(e=>{
-        html+=`<div class="ctx-item" style="padding:6px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;color:var(--t1)" onmouseover="this.style.background='var(--s3)'" onmouseout="this.style.background='transparent'" onclick="aiOpenElement&&aiOpenElement('${escApos(e.id)}');document.getElementById('exploreAutoSug').style.display='none'">${e.thumb?`<img src="${e.thumb}" style="width:16px;height:16px;border-radius:3px;object-fit:cover">`:'<span style="width:16px;height:16px;background:var(--s3);border-radius:3px"></span>'}<span>${(e.name||'').replace(/</g,'&lt;')}</span><span style="color:var(--t3);font-size:9px;margin-left:auto">${e.type||'face'}</span></div>`;
-      });
-    }
-    if(files.length){
-      html+='<div style="font:600 9px/1 \'Inter\';color:var(--t3);text-transform:uppercase;letter-spacing:.06em;padding:8px 10px 4px;border-top:1px solid var(--bd)">File</div>';
-      files.forEach(f=>{
-        html+=`<div class="ctx-item" style="padding:6px 10px;cursor:pointer;font-size:11px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onmouseover="this.style.background='var(--s3)'" onmouseout="this.style.background='transparent'" onclick="playByName('${escApos(f.name)}');document.getElementById('exploreAutoSug').style.display='none'">${(f.name||'').replace(/</g,'&lt;')}</div>`;
-      });
-    }
-    dd.innerHTML=html;
-    dd.style.display='block';
-  };
-  inp.addEventListener('input',update);
-  inp.addEventListener('focus',update);
-  document.addEventListener('mousedown',e=>{
-    if(!dd.contains(e.target)&&e.target!==inp)dd.style.display='none';
-  });
-}
-function _exploreToggleTagDD(){
-  const dd=document.getElementById('exploreTagDD'); if(!dd)return;
-  const open=dd.style.display==='block';
-  dd.style.display=open?'none':'block';
-  if(!open){setTimeout(()=>document.addEventListener('mousedown',_exploreOutsideTagDD,true),0);}
-}
-function _exploreOutsideTagDD(e){
-  const dd=document.getElementById('exploreTagDD'); if(!dd)return;
-  if(!dd.contains(e.target)&&!e.target.closest('button[onclick*="_exploreToggleTagDD"]')){
-    dd.style.display='none';
-    document.removeEventListener('mousedown',_exploreOutsideTagDD,true);
-  }
-}
-function _exploreToggleTag(label){
-  S.exploreTagFilter=S.exploreTagFilter||[];
-  const i=S.exploreTagFilter.indexOf(label);
-  if(i>=0)S.exploreTagFilter.splice(i,1); else S.exploreTagFilter.push(label);
-  renderPanel();
-}
-
+// ═══ PREFERITI ═══
 function renderFavorites(){
   S.favorites=S.favorites||[];
   S.favViewMode=S.favViewMode||'grid';
@@ -15489,10 +15596,15 @@ function showContextMenu(e,pid){
     h+=`<div class="ctx-item" onclick="if(P(${pid}).vidEl){P(${pid}).vidEl.paused?P(${pid}).vidEl.play():P(${pid}).vidEl.pause();}hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M8 5v14l11-7z"/></svg>Play / Pausa</div>`;
     h+=`<div class="ctx-item" onclick="playerPrev(${pid});hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>Precedente</div>`;
     h+=`<div class="ctx-item" onclick="playerNext(${pid});hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>Successivo</div>`;
-    h+=`<div class="ctx-item" onclick="S.panelPlayer=${pid};openPanel('playlist');hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zm0-10v2h14V7H7z"/></svg>Apri playlist</div>`;
+    h+=`<div class="ctx-item" onclick="openQueue(${pid});hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zm0-10v2h14V7H7z"/></svg>Apri playlist</div>`;
     h+=`<div class="ctx-item" onclick="removeFileFromPlayer(${pid},P(${pid}).idx);hideCtx()"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13H5v-2h14v2z"/></svg>${t('remove')}</div>`;
-    h+=`<div class="ctx-sep"></div>`;
   }
+  // Svuota: solo l'elenco del player, i file restano dove sono.
+  const _nQ=(p.playlist||[]).length, _qAll=_playersWithQueue();
+  const _icClr='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M3 6h12M3 12h9M3 18h6M16 13l5 5M21 13l-5 5"/></svg>';
+  if(_nQ)h+=`<div class="ctx-item" data-act="clear-one" onclick="hideCtx();clearPlaylists([${pid}])">${_icClr}Svuota la playlist di questo player (${_nQ})</div>`;
+  if(_qAll.length>1||(_qAll.length===1&&_qAll[0]!==pid))h+=`<div class="ctx-item" data-act="clear-all" onclick="hideCtx();clearPlaylists()">${_icClr}Svuota le playlist di tutti i player</div>`;
+  if(f||_nQ||_qAll.length)h+=`<div class="ctx-sep"></div>`;
   // Apri submenu (sempre, feature 3)
   h+=`<div class="ctx-item has-sub" onmouseenter="_showCtxSub(event,'open',${pid})"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>Apri <span class="ctx-arr">▸</span></div>`;
   if(!f)h+=`<div class="ctx-sep"></div>`;
@@ -15699,6 +15811,53 @@ function removeFileFromPlayer(pid,idx){
   if(S.panel==='playlist'&&S.panelPlayer===pid)renderPanel();
 }
 
+// ═══ SVUOTA PLAYLIST ═══
+// Anche i player fuori vista (es. il 3 e il 4 con due riquadri aperti) tengono la loro coda.
+function _playersWithQueue(){
+  const out=[];(S.players||[]).forEach((p,i)=>{if(p&&(p.playlist||[]).length)out.push(i);});
+  return out;
+}
+// Toglie solo l'elenco in riproduzione: nessun file viene toccato e "Annulla" lo rimette com'era.
+function clearPlaylists(pids){
+  const list=(pids||_playersWithQueue()).filter(i=>P(i)&&(P(i).playlist||[]).length);
+  if(!list.length)return;
+  const undo=_queueSnapshot(list);let n=0;
+  list.forEach(pid=>{
+    const p=P(pid);
+    if(p._stream||p.playlist.some(f=>f&&f._live)){
+      if(CELL_RECS[pid])stopCellRecord(pid);
+      if(p._stream){try{p._stream.getTracks().forEach(t=>t.stop());}catch(_){}p._stream=null;}
+      if(p.vidEl){try{p.vidEl.srcObject=null;}catch(_){}}
+      p.source=null;
+    }
+    n+=p.playlist.length;
+    if(p.vidEl){try{p.vidEl.pause();p.vidEl.removeAttribute('src');p.vidEl.load();}catch(_){}p.vidEl=null;}
+    p.playlist=[];p.idx=-1;
+  });
+  if(typeof _mvSolo!=='undefined'&&_mvSolo!=null&&list.includes(_mvSolo))_mvSetSolo(null);
+  renderGrid();
+  if(S.panel==='playlist')renderPanel();
+  const chi=list.length===1?'Playlist del player '+(list[0]+1)+' svuotata':'Playlist svuotate: '+list.length+' player';
+  toast(chi+' ('+n+' file)',undo.length?{label:'Annulla',run:()=>_restoreQueues(undo)}:null);
+}
+function _queueSnapshot(pids){
+  return pids.map(pid=>{
+    const p=P(pid),files=(p&&p.playlist||[]).filter(f=>f&&!f._live);
+    return {pid,files,idx:Math.max(0,files.indexOf(p&&p.playlist[p.idx])),t:(p&&p.vidEl&&p.vidEl.currentTime)||0};
+  }).filter(u=>u.files.length);
+}
+function _restoreQueues(undo,force){
+  undo.forEach(u=>{const p=P(u.pid);if(!p||(p.playlist.length&&!force))return;p.playlist=u.files;p.idx=u.idx;u.ok=true;});
+  renderGrid();
+  undo.filter(u=>u.ok).forEach(u=>{
+    if(u.pid>=S.multi)return;
+    loadFileIntoPlayer(u.pid);
+    const v=P(u.pid).vidEl;
+    if(v&&u.t>1)v.addEventListener('loadedmetadata',()=>{try{v.currentTime=u.t;}catch(_){}},{once:true});
+  });
+  if(S.panel==='playlist')renderPanel();
+}
+
 function hideCtx(){$('ctxMenu').classList.remove('show');document.querySelectorAll('.ctx-sub').forEach(el=>el.remove());}
 // Chiudi menu solo se il click è fuori dal menu principale E dai sottomenu
 document.addEventListener('click',e=>{
@@ -15835,12 +15994,19 @@ $('vGrid').addEventListener('dragleave',handleDragLeave);
 
 // ═══ TOAST ═══
 let toastTimer;
-function toast(msg){
+function toast(msg,action){
   const el=$('toast');
   el.textContent=msg;
+  if(action&&action.run){
+    const b=document.createElement('button');
+    b.className='toast-act';b.textContent=action.label||'Annulla';
+    b.onclick=e=>{e.stopPropagation();el.classList.remove('show','has-act');action.run();};
+    el.appendChild(b);
+  }
+  el.classList.toggle('has-act',!!(action&&action.run));
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>el.classList.remove('show'),2500);
+  toastTimer=setTimeout(()=>el.classList.remove('show','has-act'),action?8000:2500);
 }
 
 // ═══ KEYBOARD ═══
@@ -15871,8 +16037,11 @@ function _cmdpRegistry(){
   return [
     // Pannelli
     {id:'p-file',l:'File',k:'panel',i:icon('folder'),h:'Apri file/cartella/URL',x:()=>openPanel('file')},
-    {id:'p-playlist',l:'Playlist',k:'panel',i:icon('playlist'),x:()=>openPanel('playlist')},
-    {id:'p-explore',l:'Esplora',k:'panel',i:icon('search'),h:'Tag, elementi, file',x:()=>openPanel('explore')},
+    {id:'p-playlist',l:'Playlist salvate',k:'panel',i:icon('playlist'),x:()=>openPanel('playlist')},
+    {id:'p-fav',l:'Preferiti',k:'panel',i:icon('heart'),h:'Tra i video in riproduzione',x:()=>openPanel('favorites')},
+    {id:'p-queue',l:'Playlist in riproduzione',k:'panel',i:icon('playlist'),h:'Coda del player attivo',x:()=>openQueue(S.activePlayer||0)},
+    {id:'a-clear-pl',l:'Svuota la playlist del player attivo',k:'action',i:'',x:()=>clearPlaylists([S.activePlayer||0])},
+    {id:'a-clear-all',l:'Svuota le playlist di tutti i player',k:'action',i:'',x:()=>clearPlaylists()},
     {id:'p-ai',l:'Analizza',k:'panel',i:icon('brain'),h:'AI face/place/object',x:()=>openPanel('ai')},
     {id:'p-downloader',l:'Downloader',k:'panel',i:icon('download'),x:()=>openPanel('downloader')},
     {id:'p-organizer',l:'Organizer',k:'panel',i:icon('folder'),x:()=>openPanel('organizer')},
@@ -15977,7 +16146,7 @@ function _cmdpDynamic(){
   // Attori / elementi analizzati
   (S.analysisElements||[]).filter(e=>!e.hidden).slice(0,40).forEach(el=>{
     out.push({id:'el:'+el.id,l:el.name,h:`${el.type||'face'} · ${(el.files||[]).length} file`,k:'actor',i:el.thumb?null:icon('user'),thumb:el.thumb,x:()=>{
-      S._exploreSearch=el.name;openPanel('explore');
+      S.aiTab='elements';S._aiSearch=el.name;openPanel('ai');
     }});
   });
   // Tags
@@ -16145,7 +16314,7 @@ document.addEventListener('keydown',e=>{
   else if(matchShortcut(e,s.volUp)){e.preventDefault();setGlobalVolume(S.vol+5)}
   else if(matchShortcut(e,s.volDown)){e.preventDefault();setGlobalVolume(S.vol-5)}
   else if(matchShortcut(e,s.eq)){e.preventDefault();toggleEq();}
-  else if(matchShortcut(e,s.playlist)){e.preventDefault();S.panel==='playlist'?closePanel():(S.panelPlayer=S.activePlayer,openPanel('playlist'));}
+  else if(matchShortcut(e,s.playlist)){e.preventDefault();S.panel==='playlist'?closePanel():openQueue(S.activePlayer||0);}
   else if(matchShortcut(e,s.shuffle)){e.preventDefault();toggleShuffle();}
   else if(matchShortcut(e,s.loop)){e.preventDefault();toggleLoop();}
   else if(matchShortcut(e,s.multi)){e.preventDefault();cycleMulti();}
@@ -16154,7 +16323,7 @@ document.addEventListener('keydown',e=>{
   else if(matchShortcut(e,s.vision)){e.preventDefault();toggleManiacVision();}
   else if(matchShortcut(e,s.next)){e.preventDefault();mainNext();}
   else if(matchShortcut(e,s.prev)){e.preventDefault();mainPrev();}
-  else if(matchShortcut(e,s.history)){e.preventDefault();S.panel==='history'?closePanel():openPanel('history');}
+  else if(matchShortcut(e,s.history)){e.preventDefault();S.panel==='playlist'?closePanel():openPanel('history');}
   else if(matchShortcut(e,s.switchPlayer)){e.preventDefault();if(S.multi>1){S.activePlayer=(S.activePlayer+1)%S.multi;renderGrid();$('shufBtn').classList.toggle('on',activeP().shuffle);$('loopBtn').classList.toggle('on',activeP().loop);}}
 });
 
@@ -16263,15 +16432,12 @@ async function _saveConfigNow(){
     recent:(S.recent||[]).slice(0,10),
     favorites:(S.favorites||[]),
     elementFavorites:(S.elementFavorites||[]),
-    exploreFavOnly:!!S.exploreFavOnly,
-    exploreViewMode:S.exploreViewMode||'grid',
-    exploreKindFilter:S.exploreKindFilter||'all',
-    exploreTagFilter:(S.exploreTagFilter||[]),
     downloads:(S.downloads||[]).slice(0,200),
     organizerRecents:(S.organizerRecents||[]).slice(0,50),
     libOrgCfg:S.libOrgCfg||{},
     wizardCfg:S.wizardCfg||{},
     hideThumbs:S.hideThumbs||{},
+    plOpen:S.plOpen,
     downloaderCfg:S.downloaderCfg||{},
     discordUrl:S.discordUrl||'',
     translatorLang:S.translatorLang||'it',
@@ -16280,7 +16446,6 @@ async function _saveConfigNow(){
     mvFit:S.mvFit==='cover'?'cover':'contain',
     mvFeather:_mvFeatherPct(),
     wheelLerp:S.wheelLerp||0.30,
-    exploreZoom:S.exploreZoom||140,
     subsEngine:S.subsEngine||'whisper',
     geminiKey:S.geminiKey||'',
     firstRunDone:!!S.firstRunDone,
@@ -16343,14 +16508,11 @@ async function loadConfig(){
   S.recent=Array.isArray(cfg.recent)?cfg.recent:[];
   S.favorites=Array.isArray(cfg.favorites)?cfg.favorites:[];
   S.elementFavorites=Array.isArray(cfg.elementFavorites)?cfg.elementFavorites:[];
-  S.exploreFavOnly=!!cfg.exploreFavOnly;
-  S.exploreViewMode=cfg.exploreViewMode||'grid';
-  S.exploreKindFilter=cfg.exploreKindFilter||'all';
-  S.exploreTagFilter=Array.isArray(cfg.exploreTagFilter)?cfg.exploreTagFilter:[];
   S.downloads=Array.isArray(cfg.downloads)?cfg.downloads:[];
   S.organizerRecents=Array.isArray(cfg.organizerRecents)?cfg.organizerRecents:[];
   S.libOrgCfg=(cfg.libOrgCfg&&typeof cfg.libOrgCfg==='object')?cfg.libOrgCfg:{};
   S.wizardCfg=(cfg.wizardCfg&&typeof cfg.wizardCfg==='object')?cfg.wizardCfg:(S.wizardCfg||{});
+  if(cfg.plOpen&&typeof cfg.plOpen==='object')S.plOpen={...S.plOpen,...cfg.plOpen};
   if(cfg.hideThumbs&&typeof cfg.hideThumbs==='object')S.hideThumbs={...S.hideThumbs,...cfg.hideThumbs};
   if(cfg.downloaderCfg&&typeof cfg.downloaderCfg==='object')S.downloaderCfg={...(S.downloaderCfg||{}),...cfg.downloaderCfg};
   S.discordUrl=cfg.discordUrl||'https://discord.gg/xEykckGac';
@@ -16367,8 +16529,6 @@ async function loadConfig(){
   S.firstRunDone=!!cfg.firstRunDone;
   S.recordFormat=cfg.recordFormat||'mp4';
   if(cfg.recordFolder)S.recordFolder=cfg.recordFolder;
-  S.exploreZoom=Math.max(80,Math.min(280,+cfg.exploreZoom||140));
-  try{document.documentElement.style.setProperty('--explore-card', S.exploreZoom+'px');}catch(_){}
   S.shortcuts={...DEFAULT_SHORTCUTS,...(cfg.shortcuts||{})};
   if(Array.isArray(cfg.players)){
     cfg.players.forEach(pp=>{
@@ -17032,8 +17192,7 @@ document.addEventListener('mousemove',e=>{
 
 function openPlaylistFlag(){
   // Apri la playlist; il pannello già contiene il selettore player in alto
-  S.panelPlayer=S.activePlayer||0;
-  openPanel('playlist');
+  openQueue(S.activePlayer||0);
 }
 
 // Prevent browser back/forward from mouse aux buttons globally (for Electron they still fire)

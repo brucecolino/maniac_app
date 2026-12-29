@@ -410,7 +410,9 @@ ipcMain.handle('save-playlist-dialog', async (_e, playlist) => {
     if (result.filePath.endsWith('.json')) fs.writeFileSync(result.filePath, JSON.stringify(playlist, null, 2), 'utf8');
     else {
       let c = '#EXTM3U\n';
-      for (const it of playlist) c += `#EXTINF:${Math.floor(it.duration || 0)},${it.name}\n${it.path}\n`;
+      // Più player insieme: l'M3U conosce un solo elenco, quindi uno dopo l'altro.
+      const items = Array.isArray(playlist) ? playlist : (playlist.playlists || []).flatMap(p => p.items || []);
+      for (const it of items) c += `#EXTINF:${Math.floor(it.duration || 0)},${it.name}\n${it.path}\n`;
       fs.writeFileSync(result.filePath, c, 'utf8');
     }
     return { canceled: false, filePath: result.filePath };
@@ -425,23 +427,87 @@ ipcMain.handle('import-playlist-dialog', async () => {
   if (result.canceled) return result;
   try {
     const fp = result.filePaths[0];
-    const content = fs.readFileSync(fp, 'utf8');
-    let items = [];
-    if (fp.endsWith('.json')) items = JSON.parse(content);
-    else {
-      let name = '';
-      for (const line of content.split(/\r?\n/)) {
-        if (line.startsWith('#EXTINF')) {
-          const c = line.indexOf(',');
-          if (c > -1) name = line.slice(c+1).trim();
-        } else if (line && !line.startsWith('#')) {
-          items.push({ path: line.trim(), name: name || path.basename(line.trim()) });
-          name = '';
-        }
-      }
-    }
-    return { canceled: false, items };
+    return { canceled: false, items: _readPlaylistFile(fp), name: path.parse(fp).name };
   } catch (e) { return { canceled: true, error: e.message }; }
+});
+
+function _readPlaylistFile(fp) {
+  const content = fs.readFileSync(fp, 'utf8').replace(/^\uFEFF/, '');
+  if (/\.json$/i.test(fp)) return JSON.parse(content);
+  const items = [];
+  let name = '';
+  for (const raw of content.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF')) {
+      const c = line.indexOf(',');
+      if (c > -1) name = line.slice(c + 1).trim();
+    } else if (line && !line.startsWith('#')) {
+      const p = /^[a-z][a-z0-9+.-]+:\/\//i.test(line) || path.isAbsolute(line) ? line : path.resolve(path.dirname(fp), line);
+      items.push({ path: p, name: name || path.basename(p) });
+      name = '';
+    }
+  }
+  return items;
+}
+
+// ═══ PLAYLIST SALVATE ═══
+// File a parte (non maniac-config.json, riscritto di continuo). Ogni modifica rilegge
+// il file: le istanze 2-4 condividono l'elenco e non devono sovrascriversi a vicenda.
+const savedPlaylistsFile = path.join(userDataPath, 'saved-playlists.json');
+function _savedPlRead() {
+  let raw;
+  try { raw = fs.readFileSync(savedPlaylistsFile, 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') return _savedPlSeed(); throw e; }
+  try {
+    const d = JSON.parse(raw);
+    if (Array.isArray(d.playlists)) return d.playlists;
+  } catch (_) {}
+  // Illeggibile: lo metto da parte invece di riscriverci sopra.
+  fs.renameSync(savedPlaylistsFile, savedPlaylistsFile + '.illeggibile-' + Date.now());
+  return [];
+}
+// Prima volta: riprende le playlist già esportate nella cartella predefinita.
+function _savedPlSeed() {
+  const out = [];
+  let names = [];
+  try { names = fs.readdirSync(playlistsDir).filter(n => /\.(m3u8?|json)$/i.test(n)); } catch (_) {}
+  for (const n of names) {
+    try {
+      const fp = path.join(playlistsDir, n), d = _readPlaylistFile(fp), st = fs.statSync(fp);
+      const players = Array.isArray(d) ? [{ pid: 0, items: d }]
+        : Array.isArray(d.playlists) ? d.playlists.map(p => ({ pid: p.idx | 0, items: p.items || [] })) : [];
+      const clean = players.map(p => ({ pid: p.pid, idx: 0, items: p.items.filter(i => i && (i.path || i.url))
+        .map(i => ({ name: String(i.name || path.basename(i.path || i.url)), path: i.path || null, url: i.path ? '' : i.url, duration: i.duration || 0 })) }))
+        .filter(p => p.items.length);
+      if (clean.length) out.push({ id: 'pl_file_' + out.length + '_' + Math.round(st.mtimeMs).toString(36), name: path.parse(n).name, created: st.mtimeMs, updated: st.mtimeMs, players: clean, cover: null });
+    } catch (_) {}
+  }
+  if (out.length) _savedPlWrite(out);
+  return out;
+}
+function _savedPlWrite(playlists) {
+  const tmp = savedPlaylistsFile + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ version: 1, playlists }), 'utf8');
+  fs.renameSync(tmp, savedPlaylistsFile);
+}
+ipcMain.handle('playlists:list', () => {
+  try { return { ok: true, playlists: _savedPlRead() }; } catch (e) { return { ok: false, error: e.message, playlists: [] }; }
+});
+ipcMain.handle('playlists:put', (_e, pl) => {
+  try {
+    if (!pl || typeof pl.id !== 'string' || !pl.name || !Array.isArray(pl.players)) return { ok: false, error: 'playlist non valida' };
+    const all = _savedPlRead(), i = all.findIndex(x => x.id === pl.id);
+    if (i >= 0) all[i] = pl; else all.push(pl);
+    _savedPlWrite(all);
+    return { ok: true, playlists: all };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('playlists:remove', (_e, id) => {
+  try {
+    const all = _savedPlRead().filter(x => x.id !== id);
+    _savedPlWrite(all);
+    return { ok: true, playlists: all };
+  } catch (e) { return { ok: false, error: e.message }; }
 });
 
 ipcMain.handle('config-load', () => {

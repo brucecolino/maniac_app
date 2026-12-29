@@ -15,6 +15,11 @@ contextBridge.exposeInMainWorld('maniac', {
   openFileOrFolder: () => ipcRenderer.invoke('open-file-or-folder-dialog'),
   savePlaylist: (playlist) => ipcRenderer.invoke('save-playlist-dialog', playlist),
   importPlaylist: () => ipcRenderer.invoke('import-playlist-dialog'),
+  playlists: {
+    list: () => ipcRenderer.invoke('playlists:list'),
+    put: (pl) => ipcRenderer.invoke('playlists:put', pl),
+    remove: (id) => ipcRenderer.invoke('playlists:remove', id),
+  },
 
   // Config
   configLoad: () => ipcRenderer.invoke('config-load'),
