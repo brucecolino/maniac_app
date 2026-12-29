@@ -3,7 +3,7 @@
 Tutte le versioni pubblicate di Maniac. L'app controlla questa lista dalla
 scheda **Info → Controlla aggiornamenti**.
 
-## 2.1.0 — non ancora pubblicata
+## 2.1.0 — 2026-12-29
 
 ### Libreria: analizza, riorganizza, analisi continua
 - **Analisi continua**: quando in una cartella della Libreria arriva un video nuovo,
@@ -11,7 +11,8 @@ scheda **Info → Controlla aggiornamenti**.
   performer e categoria e lo porta dalla cartella da smistare a quella giusta. Di
   base sposta solo i riconoscimenti sicuri; si regola o si spegne cartella per
   cartella. Il registro delle attività dice cosa ha fatto e perché, con Annulla.
-  I video che c'erano già non vengono toccati.
+  I video che c'erano già non vengono toccati. I volti si cercano solo se i modelli
+  sono già sul PC: si scaricano alla prima analisi dei performer.
 - **Analizza** i video scelti, una cartella o tutto quello che vedi: scena,
   categoria e performer dai volti in un solo passaggio.
 - **Riorganizza nelle cartelle**: dal pulsante o col tasto destro su un video o su
