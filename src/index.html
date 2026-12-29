@@ -2799,8 +2799,11 @@ function tbMoreToggle(){
 }
 (()=>{
   const tb=document.querySelector('.tb');if(!tb)return;
-  // La parte destra cambia larghezza da sola (rotella dei lavori, numero di istanza).
-  const ro=new ResizeObserver(()=>_tbFit());
+  // Subito al ridimensionamento, prima che la finestra venga ridisegnata. La parte destra
+  // cambia larghezza anche da sola (rotella dei lavori, numero di istanza): lì si aspetta il
+  // fotogramma dopo, altrimenti Chromium segnala "ResizeObserver loop" nel registro errori.
+  window.addEventListener('resize',_tbFit);
+  const ro=new ResizeObserver(()=>requestAnimationFrame(_tbFit));
   ro.observe(tb);ro.observe(tb.querySelector('.tb-r'));ro.observe(tb.querySelector('.logo'));
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(_tbFit);
 })();
