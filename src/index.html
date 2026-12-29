@@ -166,6 +166,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 /* ═══ TITLEBAR ═══ */
 .tb{height:34px;background:var(--s1);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 0 0 12px;flex-shrink:0;-webkit-app-region:drag}
 .tb *{-webkit-app-region:no-drag}
+/* Finestra stretta (layout di ancoraggio di Windows): niente si stringe né esce dal bordo,
+   le voci che non ci stanno passano nel menu #tbMore (vedi _tbFit). */
+.tb>*,.wctrl{flex-shrink:0}
+.tb .mb>button{white-space:nowrap}
+.tb .tb-off{display:none!important}
+#tbMore>button{display:flex;align-items:center;justify-content:center;width:34px;height:28px;padding:0}
+#ddMore{min-width:180px;max-height:calc(100vh - 48px);overflow-y:auto}
 .logo{display:flex;align-items:center;gap:10px;margin-right:16px}
 .logo-box{width:26px;height:26px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:7px;position:relative}
 .logo-box::after{content:"";position:absolute;inset:-2px;border-radius:9px;box-shadow:0 0 0 1px rgba(116,87,196,.35),0 0 10px rgba(116,87,196,.25);pointer-events:none}
@@ -391,6 +398,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;heigh
 /* ═══ SIDE PANEL (transform-based: nessun reflow della griglia, no flicker) ═══ */
 .sp{position:absolute;top:0;left:0;bottom:0;width:440px;background:var(--s1);border-right:1px solid var(--bd);overflow:hidden;z-index:50;display:flex;flex-direction:column;transform:translate3d(-100%,0,0);transition:transform .24s cubic-bezier(.4,0,.2,1);will-change:transform;contain:layout paint style;isolation:isolate;visibility:hidden;pointer-events:none}
 .sp.open{transform:translate3d(0,0,0);visibility:visible;pointer-events:auto}
+.sp{max-width:100%}
 .sp-head{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--bd);flex-shrink:0}
 .sp-title{font:700 12px/1 'Inter';text-transform:uppercase;letter-spacing:.06em;color:var(--p)}
 .sp-close{background:0;border:0;color:var(--t3);cursor:pointer;padding:4px;display:flex}
@@ -1085,7 +1093,18 @@ body.maniac-vision.mv-fill .vc .video-area>video,body.maniac-vision.mv-fill .vc 
 body.maniac-vision #vGrid{isolation:isolate}
 body.maniac-vision .sub-ov{bottom:6%}
 body.maniac-vision.mv-idle,body.maniac-vision.mv-idle *{cursor:none!important}
-#mvHint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9002;padding:8px 14px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:500 12px 'Inter';letter-spacing:.02em;pointer-events:none;opacity:1;transition:opacity .6s}
+/* Doppio clic: un video solo a tutto schermo. Vale per numero di player e non per
+   elemento, perché la cella si ricrea a ogni cambio di file. Gli altri restano dove sono. */
+body.maniac-vision.mv-solo .vc,body.maniac-vision.mv-solo .xf-ov{visibility:hidden!important}
+body.mv-solo[data-mvsolo="0"] #vGrid .vc[data-pid="0"]{visibility:visible!important;position:fixed!important;inset:0!important;grid-area:auto!important;width:100%!important;height:100%!important;margin:0!important;z-index:5}
+body.mv-solo[data-mvsolo="0"] #vGrid .xf-ov[data-pid="0"]{visibility:visible!important}
+body.mv-solo[data-mvsolo="1"] #vGrid .vc[data-pid="1"]{visibility:visible!important;position:fixed!important;inset:0!important;grid-area:auto!important;width:100%!important;height:100%!important;margin:0!important;z-index:5}
+body.mv-solo[data-mvsolo="1"] #vGrid .xf-ov[data-pid="1"]{visibility:visible!important}
+body.mv-solo[data-mvsolo="2"] #vGrid .vc[data-pid="2"]{visibility:visible!important;position:fixed!important;inset:0!important;grid-area:auto!important;width:100%!important;height:100%!important;margin:0!important;z-index:5}
+body.mv-solo[data-mvsolo="2"] #vGrid .xf-ov[data-pid="2"]{visibility:visible!important}
+body.mv-solo[data-mvsolo="3"] #vGrid .vc[data-pid="3"]{visibility:visible!important;position:fixed!important;inset:0!important;grid-area:auto!important;width:100%!important;height:100%!important;margin:0!important;z-index:5}
+body.mv-solo[data-mvsolo="3"] #vGrid .xf-ov[data-pid="3"]{visibility:visible!important}
+#mvHint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9002;padding:8px 14px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:500 12px 'Inter';letter-spacing:.02em;pointer-events:none;opacity:1;transition:opacity .6s;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;line-height:1.4}
 #mvHint.out{opacity:0}
 .meter{position:relative;height:16px;background:var(--s3);border-radius:3px;overflow:hidden;contain:layout paint style;isolation:isolate}
 .meter-fill{height:100%;width:0%;background:#4CAF7D;will-change:width;contain:layout paint size}
@@ -1927,6 +1946,10 @@ body.lib-open .tb .mb:not(#mbLibrary)>button.on{background:transparent!important
   <div class="mb"><button onclick="openPanel('downloader')">Downloader</button></div>
   <div class="mb"><button onclick="openPanel('organizer')">Organizer</button></div>
   <div class="mb"><button onclick="openPanel('info')" data-i18n="info">Info</button></div>
+  <div class="mb tb-off" id="tbMore">
+    <button onclick="tbMoreToggle()" title="Altre voci" aria-label="Altre voci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="16" height="16"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="dd" id="ddMore"></div>
+  </div>
 
   <div class="tb-r">
     <div class="mb" id="menuMulti" style="position:relative">
@@ -2725,6 +2748,62 @@ function closeMenus(){$$('.dd').forEach(d=>d.classList.remove('show'))}
 document.addEventListener('click',e=>{if(!e.target.closest('.mb'))closeMenus()},true);
 document.addEventListener('mousedown',e=>{if(!e.target.closest('.mb'))closeMenus()},true);
 window.addEventListener('blur',()=>closeMenus());
+
+// ═══ BARRA DEL TITOLO IN FINESTRE STRETTE ═══
+// Con i layout di ancoraggio di Windows la finestra può essere un terzo o un quarto dello
+// schermo. Le voci che non ci stanno passano nel menu "Altre voci", partendo dal fondo:
+// riduci a icona, ingrandisci e chiudi restano sempre in vista, e resta sempre un po' di
+// barra libera per trascinare la finestra.
+const _TB_DRAG=48;
+const _TB_LABEL={btnTheme:'Tema chiaro / scuro',btnCmdp:'Cerca comandi (Ctrl+K)'};
+let _tbHidden=[];
+function _tbFit(){
+  const tb=document.querySelector('.tb'),more=$('tbMore');
+  if(!tb||!more||!tb.clientWidth)return;
+  const items=[...tb.children].filter(el=>el.classList.contains('mb')&&el!==more);
+  const order=[...items].reverse().concat([$('btnTheme'),$('btnCmdp')].filter(Boolean));
+  order.concat(more).forEach(el=>el.classList.remove('tb-off'));
+  const px=v=>parseFloat(v)||0;
+  const wide=el=>{const c=getComputedStyle(el);return el.offsetWidth+px(c.marginLeft)+px(c.marginRight);};
+  const cs=getComputedStyle(tb),widths=new Map(order.map(el=>[el,wide(el)]));
+  let need=px(cs.paddingLeft)+px(cs.paddingRight)+wide(tb.querySelector('.logo'))+tb.querySelector('.tb-r').offsetWidth+_TB_DRAG;
+  items.forEach(el=>need+=widths.get(el));
+  const before=_tbHidden;
+  _tbHidden=[];
+  if(need>tb.clientWidth){
+    need+=wide(more);
+    for(const el of order){
+      if(need<=tb.clientWidth)break;
+      el.classList.add('tb-off');_tbHidden.push(el);need-=widths.get(el);
+    }
+  }else more.classList.add('tb-off');
+  if(before.length!==_tbHidden.length)$('ddMore').classList.remove('show');
+}
+function tbMoreToggle(){
+  const dd=$('ddMore'),open=dd.classList.contains('show');
+  closeMenus();
+  if(open)return;
+  dd.innerHTML='';
+  const pos=el=>[...document.querySelectorAll('.tb .mb,.tb .ib')].indexOf(el);
+  [..._tbHidden].sort((a,b)=>pos(a)-pos(b)).forEach(el=>{
+    const btn=el.matches('button')?el:el.querySelector('button');
+    const it=document.createElement('div');
+    it.className='dd-item';
+    // La Libreria aperta si chiude passando ad altro, ma non per queste due voci.
+    if(el.id==='mbLibrary'||el.id==='btnTheme')it.dataset.keep='1';
+    it.textContent=_TB_LABEL[el.id]||btn.textContent.trim();
+    it.onclick=()=>{closeMenus();if(el.id==='menuSettings')openPanel('settings');else btn.click();};
+    dd.appendChild(it);
+  });
+  dd.classList.add('show');
+}
+(()=>{
+  const tb=document.querySelector('.tb');if(!tb)return;
+  // La parte destra cambia larghezza da sola (rotella dei lavori, numero di istanza).
+  const ro=new ResizeObserver(()=>_tbFit());
+  ro.observe(tb);ro.observe(tb.querySelector('.tb-r'));ro.observe(tb.querySelector('.logo'));
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(_tbFit);
+})();
 
 // ═══ WINDOW CONTROLS ═══
 async function winMinimize(){if(API)await API.minimize()}
@@ -4195,8 +4274,9 @@ function applyEqToPlayer(p){
 // ═══ MANIAC VISION ═══
 // Solo i video: la griglia (1, 2, 3 o 4 riquadri) copre tutta la finestra, senza
 // interfaccia, spazi né bordi. Parte nella finestra così com'è; F (o il tasto dello
-// schermo intero scelto nelle scorciatoie) e il doppio clic mettono e tolgono lo schermo
-// intero restando in Vision. V o il pulsante con l'occhio per entrare e uscire; Esc
+// schermo intero scelto nelle scorciatoie) mette e toglie lo schermo intero restando in
+// Vision. Doppio clic su un video: solo quello, a tutto schermo; un altro doppio clic
+// riporta alla vista di prima. V o il pulsante con l'occhio per entrare e uscire; Esc
 // toglie prima lo schermo intero, poi esce. C alterna video interi e "riempi".
 // Le scorciatoie di riproduzione continuano a funzionare.
 function _mvActive(){return document.body.classList.contains('maniac-vision');}
@@ -4222,9 +4302,10 @@ async function toggleManiacVision(force){
     document.body.classList.toggle('mv-fill',S.mvFit==='cover');
     // Un singolo riquadro a schermo intero (tasto F) va chiuso: Vision mostra tutta la griglia.
     try{if(document.fullscreenElement&&document.fullscreenElement!==document.documentElement)await document.exitFullscreen();}catch(_){}
-    _mvHint('Maniac Vision · F schermo intero · Esc per uscire · C interi / riempi');
+    _mvHint('Maniac Vision · Doppio clic: un video a tutto schermo · F schermo intero · C interi / riempi · Esc per uscire');
     _mvPoke();
   }else{
+    _mvSetSolo(null);
     document.body.classList.remove('mv-idle','mv-fill');
     clearTimeout(_mvIdleT);
     const h=document.getElementById('mvHint');if(h)h.remove();
@@ -4244,7 +4325,7 @@ function _mvLayout(){
   const cells=[...g.children].filter(c=>c.classList&&c.classList.contains('vc'));
   cells.forEach(c=>{c.style.margin='';c.style.maskImage=c.style.webkitMaskImage='';c.style.maskComposite=c.style.webkitMaskComposite='';c.style.mixBlendMode='';});
   const pct=_mvFeatherPct();
-  if(!_mvActive()||!pct||cells.length<2)return;
+  if(!_mvActive()||_mvSolo!=null||!pct||cells.length<2)return;
   const gr=g.getBoundingClientRect(),rects=cells.map(c=>c.getBoundingClientRect());
   const o=Math.max(1,Math.round(Math.min(...rects.map(r=>Math.min(r.width,r.height)))*pct/200));
   const ramp=(dir,a,b)=>`linear-gradient(${dir},${a?`transparent 0,#000 ${2*o}px`:'#000 0'},${b?`#000 calc(100% - ${2*o}px),transparent 100%`:'#000 100%'})`;
@@ -4267,15 +4348,49 @@ async function _mvToggleFullscreen(){
     else{await document.documentElement.requestFullscreen();window.__mvFs=true;_mvHint('Schermo intero · Esc per tornare alla finestra');}
   }catch(_){}
 }
+// Un video solo a tutto schermo (doppio clic) e ritorno alla vista di prima: se Vision
+// era nella finestra ci torna, se era già a schermo intero ci resta con tutti i riquadri.
+let _mvSolo=null,_mvSoloOwnFs=false;
+function _mvSetSolo(pid){
+  if(pid===_mvSolo)return;
+  Object.keys(_xfActive).forEach(k=>_xfEnd(+k,_xfActive[k]));
+  _mvSolo=pid;
+  if(pid==null)_mvSoloOwnFs=false;
+  document.body.classList.toggle('mv-solo',pid!=null);
+  if(pid!=null)document.body.dataset.mvsolo=pid;else delete document.body.dataset.mvsolo;
+  _mvLayout();
+}
+async function _mvToggleSolo(pid){
+  if(_mvSolo!=null){
+    const own=_mvSoloOwnFs;
+    _mvSetSolo(null);
+    if(own&&document.fullscreenElement){try{await document.exitFullscreen();}catch(_){}}
+    return;
+  }
+  _mvSetSolo(pid);
+  _mvHint('Doppio clic per tornare a Maniac Vision');
+  if(document.fullscreenElement)return;
+  try{await document.documentElement.requestFullscreen();window.__mvFs=true;}catch(_){return;}
+  // Tornati indietro mentre lo schermo intero stava ancora partendo.
+  if(_mvSolo==null){try{await document.exitFullscreen();}catch(_){}}
+  else _mvSoloOwnFs=true;
+}
 let _mvFsLeftAt=0;
 document.addEventListener('fullscreenchange',()=>{
-  if(!document.fullscreenElement){if(window.__mvFs)_mvFsLeftAt=Date.now();window.__mvFs=false;}
+  if(!document.fullscreenElement){
+    if(window.__mvFs)_mvFsLeftAt=Date.now();window.__mvFs=false;
+    // Uscendo dallo schermo intero (Esc, F) si torna a vedere tutti i riquadri.
+    if(_mvSolo!=null)_mvSetSolo(null);
+  }
   if(_mvActive())setTimeout(_mvLayout,60);
 });
 document.addEventListener('mousemove',()=>{if(_mvActive())_mvPoke();},{passive:true});
 document.addEventListener('dblclick',e=>{
   if(!_mvActive())return;
-  e.preventDefault();e.stopPropagation();_mvToggleFullscreen();
+  e.preventDefault();e.stopPropagation();
+  const cell=e.target.closest&&e.target.closest('.vc[data-pid]');
+  if(_mvSolo!=null||cell)_mvToggleSolo(cell?+cell.getAttribute('data-pid'):null);
+  else _mvToggleFullscreen();
 },true);
 document.addEventListener('keydown',e=>{
   if(!_mvActive())return;
@@ -4286,6 +4401,7 @@ document.addEventListener('keydown',e=>{
     // esce anche da Vision con lo stesso tasto).
     if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return;}
     if(Date.now()-_mvFsLeftAt<400)return;
+    if(_mvSolo!=null){_mvSetSolo(null);return;}
     toggleManiacVision(false);return;
   }
   if(matchShortcut(e,S.shortcuts&&S.shortcuts.fullscreen)||((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.altKey&&!e.metaKey)){
@@ -5138,6 +5254,7 @@ function renderGrid(){
   document.body.classList.toggle('single-mode',S.multi===1);
   ensurePlayers(S.multi);
   if(S.activePlayer>=S.multi)S.activePlayer=0;
+  if(_mvSolo!=null&&_mvSolo>=S.multi)_mvSetSolo(null);
 
   // Index existing cells by player id
   const existing={};
@@ -5174,6 +5291,8 @@ function renderGrid(){
     frag.appendChild(cell);
   }
 
+  // In Vision le dissolvenze in corso stanno dentro la griglia: vanno tenute.
+  frag.append(...g.querySelectorAll(':scope>.xf-ov'));
   while(g.firstChild)g.removeChild(g.firstChild);
   g.appendChild(frag);
 
@@ -7149,7 +7268,7 @@ function renderTab(){
           <select onchange="S.mvFeather=+this.value;_mvLayout();saveConfig()">
             ${[[0,'Nessuna (bordi netti)'],[6,'Leggera'],[12,'Media'],[20,'Ampia'],[30,'Molto ampia']].map(([v,l])=>`<option value="${v}" ${_mvFeatherPct()===v?'selected':''}>${l}</option>`).join('')}
           </select></div>
-        <div style="margin-top:4px;font-size:10px;color:var(--t3);line-height:1.4">Solo i video, nella finestra. F o doppio clic per lo schermo intero; Esc toglie lo schermo intero e poi esce; V entra ed esce; C alterna interi / riempi.</div>
+        <div style="margin-top:4px;font-size:10px;color:var(--t3);line-height:1.4">Solo i video, nella finestra. Doppio clic su un video per vederlo da solo a tutto schermo, e di nuovo doppio clic per tornare; F per tutti a schermo intero; Esc toglie lo schermo intero e poi esce; V entra ed esce; C alterna interi / riempi.</div>
       </div>
       <div class="sg"><div class="sg-lbl">Titolo all'avvio</div>
         <div class="sg-row"><span class="sg-txt">Visualizza titolo all'inizio della riproduzione</span><div class="sw ${S.titleAtStart?'on':''}" onclick="S.titleAtStart=!S.titleAtStart;this.classList.toggle('on',S.titleAtStart);saveConfig()"><div class="dot"></div></div></div>

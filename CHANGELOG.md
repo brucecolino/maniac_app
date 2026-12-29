@@ -3,7 +3,7 @@
 Tutte le versioni pubblicate di Maniac. L'app controlla questa lista dalla
 scheda **Info → Controlla aggiornamenti**.
 
-## 2.0.0 — 2026-12-17
+## 2.0.0 — 2026-12-29
 
 ### Libreria
 - Nuova voce **Libreria** nella barra in alto: aggiungi le cartelle dei video
@@ -36,6 +36,18 @@ scheda **Info → Controlla aggiornamenti**.
   nasconde dalla vista senza toglierla dal catalogo e si rimostra da "Nascoste".
 - Modalità TV con caratteri grandi e controller (A apri, B indietro, X
   riproduci, Y menu del video, dorsali per le sezioni).
+
+### Maniac Vision
+- Doppio clic su un video: solo quello, a tutto schermo, mentre gli altri
+  continuano. Un altro doppio clic (o Esc) riporta alla vista di prima, nella
+  finestra o a schermo intero com'era. F mette a schermo intero tutti i riquadri.
+- La dissolvenza tra un file e l'altro ora si vede anche in Maniac Vision.
+
+### Finestre affiancate
+- Con i layout di ancoraggio di Windows riduci, ingrandisci e chiudi restano
+  sempre visibili: Maniac ora si stringe fino a 400 pixel e le voci che non ci
+  stanno passano in un menu "Altre voci". Anche la Libreria e i pannelli si
+  adattano: in poco spazio le cartelle si aprono dal pulsante Cartelle.
 
 ### Stile
 - Un solo stile per tutta l'app: grigi neutri, meno linee e bordi, un solo

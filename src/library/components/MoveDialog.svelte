@@ -131,6 +131,7 @@
   .dlg { width: min(900px, 92vw); max-height: 84vh; display: flex; flex-direction: column; background: var(--l-surface); border-radius: var(--l-r2); box-shadow: var(--l-shadow); padding: 18px; gap: 14px; }
   .title { font-size: var(--l-fs3); font-weight: 600; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; flex: 1; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; overflow-y: auto; } }
   .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
   .where { font-size: var(--l-fs1); color: var(--l-text-2); word-break: break-all; }
   .where b { font-weight: 500; color: var(--l-text); }

@@ -30,6 +30,8 @@ function ensure() {
       if (!ui.open) return;
       const t = e.target as HTMLElement;
       if (t.closest('.wctrl, #btnTheme, #mbLibrary')) return;
+      // Menu "Altre voci" delle finestre strette: lo lascia solo scegliendo una voce.
+      if (t.closest('#tbMore') && !t.closest('.dd-item:not([data-keep])')) return;
       if (t.closest('.mb, .ib')) ui.open = false;
     }, true);
   }

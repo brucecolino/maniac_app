@@ -286,7 +286,9 @@ let mainWindow;
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280, height: 800,
-    minWidth: 900, minHeight: 550,
+    // Abbastanza piccola per i layout di ancoraggio di Windows (terzi e quarti di schermo):
+    // con un minimo più largo del riquadro la finestra esce dal bordo e i pulsanti spariscono.
+    minWidth: 400, minHeight: 300,
     icon: path.join(__dirname, 'assets', 'maniac_logo.ico'),
     frame: false, titleBarStyle: 'hidden',
     backgroundColor: '#0D0D12', show: false,

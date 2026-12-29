@@ -80,7 +80,7 @@
   .row { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
   .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .nm .l-muted { font-size: var(--l-fs1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  select { width: 270px; }
+  select { width: 270px; max-width: 50%; }
   .foot { display: flex; justify-content: flex-end; gap: 8px; }
   .err { color: var(--l-bad); }
 </style>

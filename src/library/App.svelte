@@ -28,6 +28,9 @@
   // Dopo "riproduci" dalla Libreria il controller guida il player (con le sue scorciatoie).
   let padDrivesPlayer = $state(false);
   let playerMenu = $state(false);
+  // Elenco delle cartelle nelle finestre strette: chiuso, si apre sopra i video.
+  let sideOpen = $state(false);
+  const narrow = () => window.matchMedia('(max-width: 760px)').matches;
 
   const SORTS: [string, string][] = [
     ['added', 'Aggiunti'], ['name', 'Nome file'], ['title', 'Titolo'], ['duration', 'Durata'], ['size', 'Peso'],
@@ -109,6 +112,7 @@
     if (ui.menu) { ui.menu = null; return true; }
     if (playerMenu) { playerMenu = false; return true; }
     if (ui.dialog) { ui.dialog = null; return true; }
+    if (sideOpen) { sideOpen = false; return true; }
     if (ui.detailId != null) { ui.detailId = null; return true; }
     if (ui.selectMode) { exitSelect(); return true; }
     if (ui.showFilters) { ui.showFilters = false; return true; }
@@ -153,7 +157,7 @@
       case 'y': if (ui.menu) ui.menu = null; else menuAtFocus(); break;
       case 'lt': grid?.page(-1); break;
       case 'rt': grid?.page(1); break;
-      case 'lb': focusFirst(root, '.side [data-nav].active'); break;
+      case 'lb': sideOpen = narrow(); tick().then(() => { if (root) focusFirst(root, '.side [data-nav].active'); }); break;
       case 'rb': grid?.focusIndex(Math.max(0, grid.focusedIndex())); break;
       case 'back': ui.dialog = { kind: 'osk' }; break;
       case 'start': ui.dialog = ui.dialog?.kind === 'help' ? null : { kind: 'help' }; break;
@@ -264,6 +268,7 @@
     // Quando cambia il filtro chiude la scheda del video aperta.
     void ui.filters;
     ui.detailId = null;
+    sideOpen = false;
   });
 
   function removeChip(i: number) {
@@ -276,16 +281,17 @@
 {#if ui.open}
   <div class="lib-root" class:tv={ui.tv} bind:this={root} role="application" aria-label="Libreria">
     <header class="top">
-      <div class="search">
+      <button class="l-btn side-btn lead" class:hot={sideOpen} data-nav aria-expanded={sideOpen} onclick={() => (sideOpen = !sideOpen)}>Cartelle</button>
+      <div class="search lead">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
         <input bind:this={search} bind:value={ui.q} oninput={onSearch} placeholder="Cerca titolo, performer, studio, tag…" data-nav spellcheck="false" />
         {#if ui.tv}<button class="l-btn ghost" data-nav onclick={() => (ui.dialog = { kind: 'osk' })}>Tastiera</button>{/if}
       </div>
-      <button class="l-btn" class:hot={ui.showFilters || active.length > 0} data-nav onclick={() => (ui.showFilters = !ui.showFilters)}>Filtri{#if active.length}<span class="nb">{active.length}</span>{/if}</button>
-      <select value={ui.sort.by} onchange={(e) => setSort((e.currentTarget as HTMLSelectElement).value)} data-nav aria-label="Ordina per" title="Ordina per">
+      <button class="l-btn lead" class:hot={ui.showFilters || active.length > 0} data-nav onclick={() => (ui.showFilters = !ui.showFilters)}>Filtri{#if active.length}<span class="nb">{active.length}</span>{/if}</button>
+      <select class="lead" value={ui.sort.by} onchange={(e) => setSort((e.currentTarget as HTMLSelectElement).value)} data-nav aria-label="Ordina per" title="Ordina per">
         {#each SORTS as [k, label] (k)}<option value={k}>{label}</option>{/each}
       </select>
-      <button class="l-btn ghost icon" data-nav title={ui.sort.dir === 'asc' ? 'Crescente' : 'Decrescente'} onclick={() => setSort(ui.sort.by, ui.sort.dir === 'asc' ? 'desc' : 'asc')}>{ui.sort.dir === 'asc' ? '↑' : '↓'}</button>
+      <button class="l-btn ghost icon lead" data-nav title={ui.sort.dir === 'asc' ? 'Crescente' : 'Decrescente'} onclick={() => setSort(ui.sort.by, ui.sort.dir === 'asc' ? 'desc' : 'asc')}>{ui.sort.dir === 'asc' ? '↑' : '↓'}</button>
       {#if ui.view !== 'performers'}
         <select value={ui.groupBy} onchange={(e) => setGroup((e.currentTarget as HTMLSelectElement).value as GroupBy)} data-nav aria-label="Raggruppa" title="Raggruppa">
           {#each GROUPS as [k, label] (k)}<option value={k}>{label}</option>{/each}
@@ -299,10 +305,11 @@
       {#if ui.view === 'grid' && ui.groupBy === 'none'}<button class="l-btn ghost" data-nav onclick={cycleSize} title="Dimensione delle card">{ui.size === 's' ? 'Piccole' : ui.size === 'm' ? 'Medie' : 'Grandi'}</button>{/if}
       <button class="l-btn ghost" class:on={ui.tv} data-nav onclick={toggleTv} title="Modalità TV: caratteri grandi, comandi da controller">TV</button>
       <button class="l-btn ghost icon" data-nav onclick={() => (ui.dialog = { kind: 'help' })} title="Comandi">?</button>
-      <button class="l-btn ghost icon close" data-nav onclick={close} title="Chiudi la Libreria (Esc)">✕</button>
+      <button class="l-btn ghost icon close lead" data-nav onclick={close} title="Chiudi la Libreria (Esc)">✕</button>
     </header>
 
-    <div class="body">
+    <div class="body" class:side-open={sideOpen}>
+      {#if sideOpen}<button class="side-veil" aria-label="Chiudi l'elenco delle cartelle" onclick={() => (sideOpen = false)}></button>{/if}
       <Sidebar onAddFolder={addFolder} onScan={scan} />
       <main class="main">
         {#if !ui.facets}
@@ -397,9 +404,9 @@
 {/if}
 
 <style>
-  .top { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--l-bg); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--l-bg); }
   .search {
-    flex: 1;
+    flex: 1 1 220px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -409,7 +416,7 @@
     padding: 0 6px 0 12px;
     color: var(--l-text-3);
   }
-  .search input { flex: 1; background: transparent; border: 0; padding: 9px 0; }
+  .search input { flex: 1; min-width: 0; background: transparent; border: 0; padding: 9px 0; }
   .search input:focus { border: 0; outline: none; }
   .search:focus-within { box-shadow: 0 0 0 2px var(--l-accent); }
   .top select { width: auto; flex: none; }
@@ -421,7 +428,21 @@
   .hot { color: var(--l-accent); }
   .nb { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--l-accent); color: #fff; font-size: var(--l-fs1); display: inline-grid; place-items: center; }
   .close { margin-left: 4px; }
-  .body { flex: 1; display: flex; min-height: 0; }
+  .body { flex: 1; display: flex; min-height: 0; position: relative; }
+  .side-btn, .side-veil { display: none; }
+  /* Finestra stretta (layout di ancoraggio): la scheda del video e poi anche l'elenco
+     delle cartelle si aprono sopra i video invece di togliere loro spazio. */
+  @media (max-width: 1100px) {
+    .close { margin-left: auto; }
+    .body :global(.detail) { position: absolute; top: 0; right: 0; bottom: 0; z-index: 12; max-width: 100%; box-shadow: var(--l-shadow); }
+  }
+  @media (max-width: 760px) {
+    .top > :not(.lead) { order: 1; }
+    .side-btn { display: inline-flex; }
+    .body :global(.side) { display: none; }
+    .body.side-open :global(.side) { display: block; position: absolute; top: 0; left: 0; bottom: 0; z-index: 14; max-width: 86%; background: var(--l-bg); box-shadow: var(--l-shadow); }
+    .side-veil { display: block; position: absolute; inset: 0; z-index: 13; border: 0; background: rgba(0, 0, 0, .45); }
+  }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .bar { display: flex; align-items: center; gap: 6px; padding: 4px 16px 10px; flex-wrap: wrap; min-height: 42px; }
   .count { font-weight: 600; margin-right: 6px; }

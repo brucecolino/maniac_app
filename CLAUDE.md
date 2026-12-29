@@ -150,6 +150,14 @@ If the wizard returns nothing, the warmup probably timed out — see `_scEnsureS
 
 Override-driven: every dark surface needs an explicit `[data-theme="light"] .selector { … }` rule. When introducing a new component, add **both** themes in the same CSS block. The Streamline icon set (`<img class="mi">`) is dark-by-default — light mode applies `filter:invert()` globally; pure SVG with `fill="currentColor"` follows text colour automatically.
 
+### Narrow windows (Windows snap layouts)
+
+- `minWidth` is 400: anything larger than a snap zone makes Windows push the window off-screen and the window controls disappear. The full title bar needs ~1075 px, so `_tbFit()` moves the items that don't fit into `#tbMore` (last ones first) and always keeps `.wctrl` plus a draggable strip. A new title bar item only has to be a `.mb` child of `.tb`. The Library uses media queries (1100 px: detail over the grid; 760 px: folder list behind the "Cartelle" button).
+
+### Maniac Vision
+
+- Double click = one player alone in full screen (`_mvSolo`, keyed by player id through `body[data-mvsolo]`, because cells are rebuilt on every file change). `_mvSoloOwnFs` remembers whether full screen was entered by the double click, so going back restores the previous view.
+
 ### Webcam pitfall
 
 `refreshWebcamDevices()` must NOT call `getUserMedia({audio:true, video:true})` at boot: if any webcam is locked by another app you get `MFT hardware 0xC00D3704` before the UI mounts. Permissions are now requested lazily, only when the user opens Settings → Webcam or starts a stream.
