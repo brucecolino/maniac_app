@@ -26,11 +26,23 @@ export interface FileRow {
   categories: CatRef[];
 }
 
+// Persone e volti (analisi dei performer)
+export const FACE_MODEL = 'lvface_b';
+export interface Person { id: number; name: string; image_url?: string | null; n?: number; score?: number; folder?: string | null; stash_id?: string | null }
+export interface Face { id: number; img: string; n: number; q: number; t: number; source: 'auto' | 'user' | 'ignored'; conf: string | null; score: number | null; performer: Person | null; candidates: Person[] }
+interface FaceFile { id: number; name: string; title: string | null; path: string }
+export interface FacePending { id: number; img: string; t: number; n: number; conf: string; score: number; performer: Person | null; file: FaceFile }
+export interface FaceGroup { grp: number; files: number; n: number; faceIds: number[]; candidates: Person[]; faces: { id: number; img: string; t: number; file: FaceFile }[] }
+export interface FaceTwin { a: Person; b: Person; score: number }
+export interface FacesPlan { total: number; done: number; learn: { people: number; files: number }; photos: { have: number; todo: number } }
+export interface FacesResult { ok: boolean; stopped: boolean; error: string | null; videos: number; named: number; changed: number; failed: { id: number; name: string; error: string }[]; people: number; gpu: boolean | null; warn: string | null }
+
 export interface FileDetail extends FileRow {
   stages: Record<string, number>;
   scene: null | { stash_id: string; title: string; code: string; release_date: string; studio: string; tags: string[]; performers: { id: string; name: string }[] };
   tags: { id: number; label: string; color: string | null; source: string }[];
   appearances: { performer_id: number; name: string; t_start: number; t_end: number; score: number | null }[];
+  faces: Face[];
   segments: { t: number; labels: string[] }[];
   reasons: { name: string; kind: string; conf: string; score: number; source: string; reason: string | null }[];
   duplicates: { id: number; path: string; size: number; width: number | null; height: number | null; duration: number | null }[];
@@ -104,6 +116,9 @@ interface LibraryBridge {
   untrash(token: string): Promise<{ ok: boolean; restored?: number; error?: string }>;
   convert(ids: number[], opts: Record<string, unknown>): Promise<{ ok: boolean; converted: number; skipped: number; failed: { id: number; name: string; error: string }[]; recycled: number; ownTrash: number; undo: string | null; error?: string }>;
   convertCancel(): Promise<any>;
+  facesCheck(o?: Record<string, unknown>): Promise<{ ok: boolean; error?: string; missing: [string, number][]; running: boolean }>;
+  facesRun(o: Record<string, unknown>): Promise<FacesResult>;
+  facesCancel(): Promise<any>;
   onEvent(cb: (msg: { event: string; data: any }) => void): () => void;
   onMove(cb: (msg: any) => void): () => void;
 }
@@ -158,10 +173,26 @@ export function ensurePlayer(playerId: number) {
   if (typeof host.setMulti === 'function') host.setMulti(playerId + 1);
 }
 
-export function play(row: { path: string; name: string }, playerId = 0, now = true) {
+export function play(row: { path: string; name: string }, playerId = 0, now = true, at = 0) {
   if (!host.addFileByPath) return;
   ensurePlayer(playerId);
   host.addFileByPath(row.path, row.name, { playNow: now, playerId });
+  if (now && at > 0) seekWhenReady(playerId, row.path, at);
+}
+
+// Il player carica il file da solo: appena è pronto lo porta al momento scelto.
+let seekTimer: ReturnType<typeof setInterval> | undefined;
+function seekWhenReady(playerId: number, path: string, at: number) {
+  clearInterval(seekTimer);
+  const until = Date.now() + 15000;
+  seekTimer = setInterval(() => {
+    if (Date.now() > until) { clearInterval(seekTimer); return; }
+    const p = hostS()?.players?.[playerId];
+    const v: HTMLVideoElement | undefined = p?.vidEl;
+    if (!v || p.playlist?.[p.idx]?.path !== path || v.readyState < 1 || !v.duration) return;
+    clearInterval(seekTimer);
+    v.currentTime = Math.min(at, Math.max(0, v.duration - 1));
+  }, 120);
 }
 
 export function hostToast(msg: string) {

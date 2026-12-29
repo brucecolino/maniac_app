@@ -96,8 +96,8 @@
         "to": "python/",
         "filter": [
           "**/*",
-          "!__pycache__/**",
-          "!*.pyc"
+          "!**/__pycache__/**",
+          "!**/*.pyc"
         ]
       },
       {

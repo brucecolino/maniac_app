@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
 const { oshash } = require('./oshash');
 const schema = require('./schema');
+const createFaces = require('./faces');
 
 const VIDEO_EXTS = new Set(['.mp4', '.mkv', '.avi', '.mov', '.wmv', '.m4v', '.flv', '.webm', '.ts', '.m2ts',
   '.mpg', '.mpeg', '.3gp', '.ogv', '.vob', '.divx', '.rmvb', '.asf']);
@@ -64,6 +65,7 @@ function tx(fn) {
 }
 function jparse(s, dflt) { try { return s ? JSON.parse(s) : dflt; } catch (_) { return dflt; } }
 function sep() { return path.sep; }
+const faces = createFaces({ db: () => db, tx: (f) => tx(f), refreshFts: (l) => refreshFts(l), setStage: (...a) => setStage(...a), ids: (p) => ids(p), jparse, now });
 
 // Contesto di un file nella struttura delle cartelle: stesse regole di
 // _context in python/library_organizer.py, più le sottocartelle che raccolgono
@@ -418,7 +420,8 @@ function applyFolderKnowledge(src, roles, ids, subCats) {
       const name = f.perf_folder.split(path.sep).pop();
       let pid = perfCache.get(name.toLowerCase());
       if (!pid) {
-        const p = perfByName.get(name);
+        const joined = faces.mergedInto('n:' + name.toLowerCase());
+        const p = joined ? { id: joined } : perfByName.get(name);
         pid = p ? p.id : Number(perfIns.run(name, f.perf_folder, now()).lastInsertRowid);
         if (p) perfFolder.run(f.perf_folder, p.id);
         perfCache.set(name.toLowerCase(), pid);
@@ -476,6 +479,8 @@ function upsertStashPerformer(p) {
   if (p.id) {
     const byId = db.prepare('SELECT id FROM performers WHERE stash_id = ?').get(p.id);
     if (byId) return byId.id;
+    const joined = faces.mergedInto('s:' + p.id);
+    if (joined) return joined;
     const byName = db.prepare('SELECT id FROM performers WHERE stash_id IS NULL AND name = ? COLLATE NOCASE LIMIT 1').get(p.name);
     if (byName) {
       db.prepare('UPDATE performers SET stash_id=?, aliases=?, gender=? WHERE id=?')
@@ -628,7 +633,8 @@ function buildWhere(fl) {
   if (fl.ids && fl.ids.length) { w.push(`f.id IN (${fl.ids.map(() => '?').join(',')})`); p.push(...fl.ids); }
   switch (fl.collection) {
     case 'unsorted': w.push('f.unsorted = 1'); break;
-    case 'unanalyzed': w.push("json_extract(f.stages, '$.vision') IS NULL"); break;
+    case 'unanalyzed': w.push("json_extract(f.stages, '$.faces') IS NULL"); break;
+    case 'faceCheck': w.push("EXISTS (SELECT 1 FROM faces fa WHERE fa.file_id = f.id AND fa.source = 'auto' AND fa.performer_id IS NOT NULL AND fa.conf IN ('probable','possible'))"); break;
     case 'noPerformer': w.push('NOT EXISTS (SELECT 1 FROM file_performers fp WHERE fp.file_id = f.id)'); break;
     case 'noCategory': w.push("NOT EXISTS (SELECT 1 FROM file_categories fc WHERE fc.file_id = f.id AND fc.kind = 'primary')"); break;
     case 'duplicates': w.push('f.dup_group IS NOT NULL'); break;
@@ -772,7 +778,8 @@ function facets() {
   const collections = {
     all: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0'),
     unsorted: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND unsorted = 1'),
-    unanalyzed: count("SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND json_extract(stages, '$.vision') IS NULL"),
+    unanalyzed: count("SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND json_extract(stages, '$.faces') IS NULL"),
+    faceCheck: count("SELECT COUNT(DISTINCT fa.file_id) n FROM faces fa JOIN files f ON f.id = fa.file_id WHERE f.missing = 0 AND f.hidden = 0 AND fa.source = 'auto' AND fa.performer_id IS NOT NULL AND fa.conf IN ('probable','possible')"),
     noPerformer: count('SELECT COUNT(*) n FROM files f WHERE missing = 0 AND hidden = 0 AND NOT EXISTS (SELECT 1 FROM file_performers fp WHERE fp.file_id = f.id)'),
     noCategory: count("SELECT COUNT(*) n FROM files f WHERE missing = 0 AND hidden = 0 AND NOT EXISTS (SELECT 1 FROM file_categories fc WHERE fc.file_id = f.id AND fc.kind = 'primary')"),
     duplicates: count('SELECT COUNT(*) n FROM files WHERE missing = 0 AND hidden = 0 AND dup_group IS NOT NULL'),
@@ -809,6 +816,7 @@ function fileDetail({ id }) {
   row.tags = db.prepare('SELECT t.id, t.label, t.color, ft.source FROM file_tags ft JOIN tags t ON t.id = ft.tag_id WHERE ft.file_id = ? ORDER BY t.label').all(id);
   row.appearances = db.prepare(`SELECT a.performer_id, p.name, a.t_start, a.t_end, a.score FROM appearances a
       JOIN performers p ON p.id = a.performer_id WHERE a.file_id = ? ORDER BY a.t_start`).all(id);
+  row.faces = faces.facesOf(id);
   row.segments = db.prepare('SELECT t, labels FROM segments WHERE file_id = ? ORDER BY t').all(id).map(s => ({ t: s.t, labels: jparse(s.labels, []) }));
   row.reasons = db.prepare(`SELECT c.name, fc.kind, fc.conf, fc.score, fc.source, fc.reason FROM file_categories fc
       JOIN categories c ON c.id = fc.category_id WHERE fc.file_id = ? ORDER BY fc.kind, fc.score DESC`).all(id);
@@ -955,24 +963,6 @@ function ingest({ kind, fileId, data }) {
       break;
     }
     case 'identifyNone': setStage(fileId, 'identify', data.version || 1); break;
-    case 'performers': {
-      tx(() => {
-        db.prepare("DELETE FROM file_performers WHERE file_id = ? AND source = 'face'").run(fileId);
-        db.prepare('DELETE FROM appearances WHERE file_id = ?').run(fileId);
-        for (const p of data.performers || []) {
-          const pid = p.performerId || upsertStashPerformer({ id: p.stashId, name: p.name, aliases: p.aliases, gender: p.gender });
-          db.prepare(`INSERT INTO file_performers(file_id, performer_id, source, conf, score) VALUES(?,?, 'face', ?, ?)
-              ON CONFLICT(file_id, performer_id) DO UPDATE SET score = MAX(COALESCE(file_performers.score,0), excluded.score)`)
-            .run(fileId, pid, p.conf || 'probable', p.score || null);
-          for (const a of p.appearances || []) {
-            db.prepare('INSERT INTO appearances(file_id, performer_id, t_start, t_end, score) VALUES(?,?,?,?,?)').run(fileId, pid, a[0], a[1], a[2] || null);
-          }
-        }
-        setStage(fileId, 'faces', data.version || 1);
-      });
-      refreshFts([fileId]);
-      break;
-    }
     case 'segments': {
       tx(() => {
         db.prepare('DELETE FROM segments WHERE file_id = ?').run(fileId);
@@ -1019,6 +1009,7 @@ function feedback({ fileId, kind, value, verdict }) {
     const pid = +value;
     if (verdict) db.prepare("INSERT INTO file_performers(file_id, performer_id, source, conf, score) VALUES(?,?,'user','certain',1) ON CONFLICT(file_id, performer_id) DO UPDATE SET source='user', conf='certain'").run(fileId, pid);
     else db.prepare("DELETE FROM file_performers WHERE file_id = ? AND performer_id = ? AND source <> 'folder'").run(fileId, pid);
+    faces.onVerdict(fileId, pid, !!verdict);
   }
   refreshFts([fileId]);
   return { ok: true };
@@ -1539,6 +1530,7 @@ const METHODS = {
   importLegacy,
   ingest,
   feedback,
+  ...faces.METHODS,
   workList,
   trainingSet,
   thumbs: requestThumbs,

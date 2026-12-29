@@ -28,7 +28,7 @@ export const ADDED: { label: string; days: number }[] = [
 ];
 
 const COLLECTIONS: Record<string, string> = {
-  unsorted: 'Da smistare', unanalyzed: 'Non analizzati', noPerformer: 'Senza performer', noCategory: 'Senza categoria',
+  unsorted: 'Da smistare', unanalyzed: 'Volti da analizzare', faceCheck: 'Volti da confermare', noPerformer: 'Senza performer', noCategory: 'Senza categoria',
   duplicates: 'Duplicati', recent: 'Aggiunti di recente', favorites: 'Preferiti', identified: 'Riconosciuti su StashDB',
   suggested: 'Con suggerimenti', missing: 'Non più trovati',
 };

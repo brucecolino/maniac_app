@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import * as api from '../api';
   import type { FileDetail, FileRow } from '../api';
   import { ui, toast, refreshFacets, patchRow, setFilters, reloadSoon } from '../state.svelte';
   import { focusFirst } from '../nav';
-  import { askTrash, askRename, askConvert } from '../actions';
+  import { askTrash, askRename, askConvert, askFaces, askWho, nameFaces, rejectFaces, ignoreFaces } from '../actions';
   import Scrub from './Scrub.svelte';
 
-  let { id, onPlay }: { id: number; onPlay: (row: FileRow, playerId?: number) => void } = $props();
+  let { id, onPlay }: { id: number; onPlay: (row: FileRow, playerId?: number, at?: number) => void } = $props();
 
   let d = $state<FileDetail | null>(null);
   let err = $state('');
@@ -18,6 +18,8 @@
     try { d = await api.fileDetail(id); err = ''; } catch (e) { err = (e as Error).message; d = null; }
   }
 
+  // Riletta quando arrivano i volti o cambia un nome.
+  $effect(() => { if (ui.facesRev) untrack(() => { load(); }); });
   $effect(() => { void id; load().then(() => tick()).then(() => { if (ui.tv && panel) focusFirst(panel); }); });
 
   onMount(() => {
@@ -71,6 +73,23 @@
     return d.appearances.map(a => ({ ...a, left: (a.t_start / dur) * 100, width: Math.max(0.6, ((a.t_end - a.t_start) / dur) * 100) }));
   });
   const perfNames = $derived([...new Set(timeline.map(a => a.name))]);
+  const shownFaces = $derived((d?.faces || []).filter(f => f.source !== 'ignored'));
+  const sure = (f: api.Face) => f.source === 'user' || f.conf === 'certain';
+  let openFace = $state<number | null>(null);
+  // Una persona ripresa in modi diversi dà più volti: se ne mostra uno, gli altri si aprono con un clic.
+  let spread = $state<number | null>(null);
+  const tiles = $derived.by(() => {
+    const out: (api.Face & { more: number })[] = [];
+    for (const f of shownFaces) {
+      const same = f.performer && sure(f) && f.performer.id !== spread ? out.find(o => sure(o) && o.performer?.id === f.performer?.id) : null;
+      if (same) same.more++; else out.push({ ...f, more: 0 });
+    }
+    return out;
+  });
+  function pickFace(f: api.Face & { more: number }) {
+    if (f.more && f.performer) { spread = f.performer.id; openFace = f.id; } else openFace = openFace === f.id ? null : f.id;
+  }
+  $effect(() => { void id; openFace = null; spread = null; });
 </script>
 
 <aside class="detail" bind:this={panel} data-nav-layer={ui.tv ? "" : undefined} aria-label="Scheda del video">
@@ -96,6 +115,7 @@
         <button class="l-btn" data-nav class:on={!!d.favorite} onclick={fav}>{d.favorite ? '★' : '☆'}</button>
         <button class="l-btn" data-nav onclick={() => d && (ui.dialog = { kind: 'move', ids: [d.id] })}>Sposta…</button>
         <button class="l-btn ghost" data-nav onclick={() => d && api.bridge().reveal(d.path)}>Apri cartella</button>
+        <button class="l-btn ghost" data-nav onclick={() => d && askFaces([d.id])}>Analizza i performer…</button>
         <button class="l-btn ghost" data-nav onclick={() => d && askRename([d.id])}>Rinomina…</button>
         <button class="l-btn ghost" data-nav onclick={() => d && askConvert([d.id])}>Converti in MP4…</button>
         <button class="l-btn ghost bad" data-nav onclick={() => d && askTrash([d.id])}>Elimina…</button>
@@ -138,7 +158,10 @@
             {/each}
           </div>
         {:else}
-          <div class="l-muted">Nessuno ancora. L'analisi dei volti li cerca nel video.</div>
+          <div class="l-muted">{d.stages.faces ? 'Nessuno riconosciuto: puoi dare tu un nome ai volti qui sotto.' : 'Nessuno ancora.'}</div>
+        {/if}
+        {#if !d.stages.faces}
+          <div><button class="l-btn" data-nav onclick={() => d && askFaces([d.id])}>Cerca i performer nel video…</button></div>
         {/if}
         {#if timeline.length}
           <div class="tl">
@@ -147,7 +170,7 @@
                 <span class="tl-name">{name}</span>
                 <span class="tl-track">
                   {#each timeline.filter(a => a.name === name) as a (a.t_start)}
-                    <button class="tl-seg" style:left={`${a.left}%`} style:width={`${a.width}%`} title={`${api.fmtDuration(a.t_start)} – ${api.fmtDuration(a.t_end)}`} onclick={() => d && onPlay(d, 0)}></button>
+                    <button class="tl-seg" style:left={`${a.left}%`} style:width={`${a.width}%`} title={`${api.fmtDuration(a.t_start)} – ${api.fmtDuration(a.t_end)}`} onclick={() => d && onPlay(d, 0, a.t_start)}></button>
                   {/each}
                 </span>
               </div>
@@ -155,6 +178,33 @@
           </div>
         {/if}
       </section>
+
+      {#if shownFaces.length}
+        <section>
+          <div class="l-label">Volti nel video</div>
+          <div class="faces">
+            {#each tiles as f (f.id)}
+              <button class="fc" class:open={openFace === f.id} data-nav aria-expanded={openFace === f.id} title={f.more ? `Altri ${f.more} volti di ${f.performer?.name}` : ''} onclick={() => pickFace(f)}>
+                <img src={f.img} alt="" loading="lazy" />
+                {#if f.more}<i class="more">+{f.more}</i>{/if}
+                <span class:ask={!sure(f)}>{f.performer ? f.performer.name + (sure(f) ? '' : '?') : 'Chi è?'}</span>
+              </button>
+            {/each}
+          </div>
+          {#each shownFaces.filter(f => f.id === openFace) as f (f.id)}
+            <div class="fbar">
+              {#if f.performer && !sure(f)}
+                <button class="l-btn" data-nav onclick={() => f.performer && nameFaces([f.id], { performerId: f.performer.id })}>Sì, è {f.performer.name}</button>
+              {/if}
+              {#if f.performer}<button class="l-btn" data-nav onclick={() => rejectFaces([f.id])}>Non è {f.performer.name}</button>{/if}
+              {#if !f.performer}{#each f.candidates.slice(0, 2) as p (p.id)}<button class="l-btn" data-nav onclick={() => nameFaces([f.id], { performerId: p.id })}>È {p.name}</button>{/each}{/if}
+              <button class="l-btn" data-nav onclick={() => askWho([f.id], [f.img], f.candidates)}>{f.performer ? 'Altro nome…' : 'Dai un nome…'}</button>
+              <button class="l-btn ghost" data-nav onclick={() => d && onPlay(d, 0, Math.max(0, f.t - 2))}>Guarda ({api.fmtDuration(f.t) || '0:00'})</button>
+              {#if !f.performer}<button class="l-btn ghost" data-nav onclick={() => ignoreFaces([f.id])}>Ignora</button>{/if}
+            </div>
+          {/each}
+        </section>
+      {/if}
 
       <section>
         <div class="l-label">Categorie</div>
@@ -259,6 +309,15 @@
   .tl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--l-text-2); }
   .tl-track { position: relative; height: 10px; background: var(--l-raise); border-radius: 5px; }
   .tl-seg { position: absolute; top: 0; height: 100%; background: var(--l-accent); border-radius: 5px; padding: 0; }
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .fc { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 0; min-width: 0; font-size: var(--l-fs1); text-align: center; }
+  .fc img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--l-r1); background: var(--l-raise); display: block; }
+  .fc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--l-text-2); }
+  .fc span.ask { color: var(--l-text-3); }
+  .fc .more { position: absolute; top: 4px; right: 4px; font-style: normal; font-family: var(--l-mono); background: rgba(0, 0, 0, .6); color: #fff; border-radius: var(--l-r1); padding: 0 5px; }
+  .fc:hover span, .fc.open span { color: var(--l-text); }
+  .fc.open img { outline: 2px solid var(--l-accent); }
+  .fbar { display: flex; flex-wrap: wrap; gap: 6px; }
   .segs { position: relative; height: 10px; background: var(--l-raise); border-radius: 5px; }
   .seg { position: absolute; top: 2px; width: 3px; height: 6px; background: var(--l-text-2); border-radius: 2px; }
   .x { margin-left: 2px; padding: 0 2px; color: var(--l-text-3); }

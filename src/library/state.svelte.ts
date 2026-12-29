@@ -3,7 +3,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import * as api from './api';
 import type { Facets, FileRow, Filters, Sort } from './api';
 
-export type View = 'grid' | 'list' | 'performers';
+export type View = 'grid' | 'list' | 'performers' | 'faces';
 export type Dialog =
   | null
   | { kind: 'move'; ids: number[] }
@@ -13,7 +13,9 @@ export type Dialog =
   | { kind: 'roles'; sourceId: number }
   | { kind: 'trash'; ids: number[] }
   | { kind: 'rename'; ids: number[]; scope?: 'ids' | 'folder' | 'view' | 'all'; sourceId?: number; folder?: string }
-  | { kind: 'convert'; ids: number[] };
+  | { kind: 'convert'; ids: number[] }
+  | { kind: 'faces'; ids: number[]; filters?: Filters }
+  | { kind: 'who'; faceIds: number[]; imgs: string[]; candidates: api.Person[] };
 
 export interface Menu { x: number; y: number; ids: number[]; id: number }
 
@@ -41,6 +43,8 @@ export const ui = $state({
   tick: 0,
   // Cresce a ogni ricarica della vista (filtri, catalogo cambiato): i gruppi la seguono.
   rev: 0,
+  // Cresce quando cambiano i volti (analisi, nomi dati): scheda e revisione si rileggono.
+  facesRev: 0,
   error: '',
   selectMode: false,
   menu: null as Menu | null,

@@ -17,7 +17,7 @@ The Python venv `venv311/` is bundled (extraResource) and required for AI featur
 "venv311/Scripts/python.exe" python/bootstrap.py --check     # JSON status of every module + ML weight
 ```
 
-There is **no test runner**. Smoke tests for the Python pipeline live at `python/test_analyze_smoke.py`.
+There is **no test runner**. Smoke tests for the Python pipeline live at `python/test_*_smoke.py`.
 
 After editing the renderer, **always verify the inline `<script>` parses** — one syntax error blanks the whole UI:
 
@@ -64,10 +64,10 @@ node -e "const fs=require('fs');const m=fs.readFileSync('src/index.html','utf8')
 Everything is a single HTML file with one `<script>` block (~9k lines of JS).
 
 - **Global state**: a single `S` object (~line 1080) holds players, panels, settings, tags, AI history. Treat all panel state mutations as "set value, then call `renderPanel()`".
-- **Render entry point**: `renderPanel()` switches on `S.panel` ('file', 'playlist', 'explore', 'ai', 'downloader', 'history', 'settings', 'webcam', 'audioin', 'subtitles', 'info') and dispatches to dedicated `render<Name>()` functions.
+- **Render entry point**: `renderPanel()` switches on `S.panel` ('file', 'playlist', 'ai', 'downloader', 'settings', 'webcam', 'audioin', 'subtitles', 'info') and dispatches to dedicated `render<Name>()` functions.
 - **Persistence**: `saveConfig()` / `loadConfig()` (~line 9020) serialise `S` slice → `config-load`/`config-save` IPC → `%APPDATA%/maniac-player/maniac-config.json`. When you add a new persistent field, **add it to BOTH** save and load.
 - **Reusable UI helpers** (defined near the top of the script): `iconBtn`, `pchipBtn`, `viewModeCycleBtn`, `elementSelector`, `mediaOptionsCtx`, `tagOptionsCtx`, `panelPlayerBtn`, `panelCloseBtn`, `renderSearchBar`, `renderPlayerCycleBtn`. New panels should compose these for visual consistency.
-- **Standard panel header**: `[panelPlayerBtn (in #spMulti)] [search flex:1] [elementSelector] [viewModeCycleBtn] [hideListEye] [hideThumbs]` — applied to Playlist, Explore, Tags, AI, History.
+- **Standard panel header**: `[panelPlayerBtn (in #spMulti)] [search flex:1] [elementSelector] [viewModeCycleBtn] [hideListEye] [hideThumbs]` — applied to Playlist, Tags, AI. The Playlist panel holds three collapsible sections: saved playlists, queue, history (there is no separate History or Explore panel).
 - **Panel header injection**: the title bar `<div class="sp-head">` contains `#spMulti` (filled at panel open) + `#spTitle` + close X. `openPanel(name)` (~line 3940) decides what goes in `#spMulti` per panel.
 
 ### IPC conventions (preload.js)
@@ -93,6 +93,14 @@ Everything is a single HTML file with one `<script>` block (~9k lines of JS).
 - Convert (`library:convert`): one file at a time, remux when H.264 + AAC/MP3, else `h264_amf` with `libx264` fallback, output to `*.maniac-conv.part` then renamed; `convertDone` keeps the same row (performers, categories, tags) when the original went to the trash.
 - Hidden folders: list in `meta.hiddenFolders`, materialised in `files.hidden` by `applyHidden()` after scans, relocations and conversions. `buildWhere` excludes them unless the filter targets that folder or passes explicit `ids`.
 - Extra instances (2-4) share the catalog but don't watch folders (`extraInstance`).
+
+### Performers from the videos (Library)
+
+- `library/faces-job.js` spawns `python/performer_scan.py` (`check`, `run`, `match`, `groups`), which opens the catalog read-only and streams JSONL; `library/faces.js` (methods spread into the service) is the only code that writes `faces`, `performer_photos` and `appearances`. Results are stored video by video, so stopping keeps what was found.
+- Pipeline in `python/engine/`: `frames.py` (one key packet per instant, 21-90 ms/frame) → `faces.py` (SCRFD-10G, 5-point alignment, embedding) → `performers.py` (clusters inside the video, then `Gallery`: StashDB photos, recurring face of the performer's folder, faces confirmed by the user).
+- `models.py` pins every download (Hugging Face revision, size, SHA-256) and unpacks the DirectML runtime next to the weights, not in the venv. Thresholds live in `EMBEDDERS` and were measured per model on the user's own library: **never reuse one model's thresholds for another**. The model id is stored with each face, so changing `DEFAULT` (and `FACE_MODEL` in `src/library/api.ts`) makes videos "to analyse" again.
+- Only `certain` matches (or the user's) reach `file_performers`; `probable`/`possible` wait in the Faces view. A face the user decided is never touched by a re-match. `labels` keeps rejections. `meta.mergedPerformers` remembers merged names so a rescan doesn't recreate them.
+- Smoke test: `python/test_performers_smoke.py` (no model, no video).
 
 ### Library organizer (performer + category)
 
@@ -143,7 +151,9 @@ If the wizard returns nothing, the warmup probably timed out — see `_scEnsureS
 | `userData/maniac-analysis-history.json` | analyzed elements (faces/places/objects) |
 | `userData/faces.db` (SQLite) | face/entity embeddings for `match`/`add` |
 | `userData/thumbnails/` | per-file thumbnail cache (sha1 of path) |
+| `userData/saved-playlists.json` | playlists saved inside Maniac, with their cover (`playlists:*` IPC) |
 | `userData/playlists/` | exported M3U/JSON |
+| `userData/library/faces/`, `userData/library/performers/` | face crops and performer photos, served as `maniac-thumb://f/…` and `maniac-thumb://p/…` |
 | `userData/unspokentitles_Faces.txt` | name blocklist for face naming |
 
 ### Light mode

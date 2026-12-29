@@ -4,7 +4,7 @@
   import type { FileRow } from './api';
   import { ui, selection, reload, refreshFacets, persistUi, setSort, setJob, patchRow, toast, reloadSoon, findRow, selectAll, type GroupBy } from './state.svelte';
   import { move, focusFirst, activeLayer, startGamepad, pressShortcut, type PadButton } from './nav';
-  import { openMenu, askMove, askTrash, askRename, askConvert, sendToPlayer, setFavorite } from './actions';
+  import { openMenu, askMove, askTrash, askRename, askConvert, askFaces, sendToPlayer, setFavorite } from './actions';
   import { chips } from './filters';
   import Sidebar from './components/Sidebar.svelte';
   import Grid from './components/Grid.svelte';
@@ -21,6 +21,9 @@
   import Help from './components/Help.svelte';
   import PerformerHeader from './components/PerformerHeader.svelte';
   import PerformerWall from './components/PerformerWall.svelte';
+  import FacesDialog from './components/FacesDialog.svelte';
+  import FacesView from './components/FacesView.svelte';
+  import WhoDialog from './components/WhoDialog.svelte';
 
   let root = $state<HTMLElement | null>(null);
   let search = $state<HTMLInputElement | null>(null);
@@ -83,8 +86,8 @@
     ui.open = false;
   }
 
-  function startPlay(row: FileRow, playerId = 0) {
-    api.play(row, playerId, true);
+  function startPlay(row: FileRow, playerId = 0, at = 0) {
+    api.play(row, playerId, true, at);
     api.call('played', { id: row.id }).catch(() => {});
     played();
   }
@@ -205,7 +208,18 @@
     persistUi();
     tick().then(() => root && focusFirst(activeLayer(root)));
   }
-  function setView(v: 'grid' | 'list' | 'performers') { ui.view = v; persistUi(); }
+  function setView(v: 'grid' | 'list' | 'performers' | 'faces') { ui.view = v; persistUi(); }
+  const left = (s: number) => (s < 60 ? 'meno di un minuto' : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1).replace('.', ',')} ore`);
+  function facesText(d: any) {
+    const o = { done: d.done || 0, total: d.total || 0, text: '' };
+    if (d.phase === 'download') { const f = (d.done || 0) / 1e6; return { done: 0, total: 0, text: `Scarico il riconoscimento volti · ${d.name} · ${Math.round(f)} di ${Math.round((d.total || 0) / 1e6)} MB` }; }
+    if (d.phase === 'start') o.text = 'Preparo i modelli';
+    else if (d.phase === 'photos') o.text = 'Foto dei performer';
+    else if (d.phase === 'match') o.text = 'Confronto i volti';
+    else if (d.phase === 'groups') o.text = 'Raggruppo i volti senza nome';
+    else o.text = `${d.phase === 'learn' ? 'Imparo dalle cartelle · ' : ''}${d.name ? api.cleanName(d.name) : ''}${d.eta ? ` · mancano ${left(d.eta)}` : ''}`;
+    return o;
+  }
   function setGroup(g: GroupBy) { ui.groupBy = g; persistUi(); }
   function cycleSize() { ui.size = ui.size === 's' ? 'm' : ui.size === 'm' ? 'l' : 's'; persistUi(); }
 
@@ -233,6 +247,12 @@
       } else if (event === 'convert') {
         const j = ui.jobs.convert;
         if (j && !j.finished) setJob('convert', { text: `${(j.text || '').replace(/ · \d+%.*$/, '')} · ${data.pct}% (${data.enc})` });
+      } else if (event === 'facesJob') {
+        if (!data.finished) setJob('faces', { ...facesText(data), finished: false, error: undefined });
+        // Se la pagina è stata ricaricata a lavoro in corso nessuno aspetta la fine: la riga si chiude da qui.
+        else if (ui.jobs.faces && !ui.jobs.faces.finished) setJob('faces', { text: data.stopped ? 'Fermata' : 'Finita', error: data.error || undefined, finished: true });
+      } else if (event === 'faces') {
+        if (ui.detailId === data.id) ui.facesRev++;
       } else if (event === 'changed') {
         refreshFacets();
         reloadSoon(300);
@@ -292,7 +312,7 @@
         {#each SORTS as [k, label] (k)}<option value={k}>{label}</option>{/each}
       </select>
       <button class="l-btn ghost icon lead" data-nav title={ui.sort.dir === 'asc' ? 'Crescente' : 'Decrescente'} onclick={() => setSort(ui.sort.by, ui.sort.dir === 'asc' ? 'desc' : 'asc')}>{ui.sort.dir === 'asc' ? '↑' : '↓'}</button>
-      {#if ui.view !== 'performers'}
+      {#if ui.view !== 'performers' && ui.view !== 'faces'}
         <select value={ui.groupBy} onchange={(e) => setGroup((e.currentTarget as HTMLSelectElement).value as GroupBy)} data-nav aria-label="Raggruppa" title="Raggruppa">
           {#each GROUPS as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
@@ -301,6 +321,7 @@
         <button data-nav class:on={ui.view === 'grid'} onclick={() => setView('grid')}>Griglia</button>
         <button data-nav class:on={ui.view === 'list'} onclick={() => setView('list')}>Elenco</button>
         <button data-nav class:on={ui.view === 'performers'} onclick={() => setView('performers')}>Performer</button>
+        <button data-nav class:on={ui.view === 'faces'} onclick={() => setView('faces')}>Volti</button>
       </div>
       {#if ui.view === 'grid' && ui.groupBy === 'none'}<button class="l-btn ghost" data-nav onclick={cycleSize} title="Dimensione delle card">{ui.size === 's' ? 'Piccole' : ui.size === 'm' ? 'Medie' : 'Grandi'}</button>{/if}
       <button class="l-btn ghost" class:on={ui.tv} data-nav onclick={toggleTv} title="Modalità TV: caratteri grandi, comandi da controller">TV</button>
@@ -321,6 +342,7 @@
             <button class="l-btn primary" data-nav onclick={addFolder}>Aggiungi una cartella</button>
           </div>
         {:else}
+          {#if ui.view === 'faces'}<FacesView onPlay={startPlay} />{:else}
           {#if ui.filters.performerId && ui.view !== 'performers'}<PerformerHeader id={ui.filters.performerId} />{/if}
           {#if ui.showFilters}<FilterPanel />{/if}
           <div class="bar">
@@ -343,6 +365,7 @@
                     </span>
                   {/if}
                 </span>
+                <button class="l-btn" data-nav onclick={() => askFaces([...selection])}>Analizza i performer…</button>
                 <button class="l-btn" data-nav onclick={() => askMove([...selection])}>Sposta…</button>
                 <button class="l-btn" data-nav onclick={() => askRename([...selection])}>Rinomina…</button>
                 <button class="l-btn" data-nav onclick={() => askConvert([...selection])}>Converti…</button>
@@ -352,6 +375,7 @@
               {/if}
               <button class="l-btn primary" data-nav onclick={exitSelect}>Fine</button>
             {:else}
+              <button class="l-btn ghost" data-nav onclick={() => askFaces([])} disabled={!ui.total} title="Cerca i performer in tutti i video che vedi">Analizza i performer…</button>
               <button class="l-btn ghost" data-nav onclick={() => askRename([], 'view')} disabled={!ui.total} title="Rinomina tutti i video che vedi, una cartella o tutta la Libreria">Rinomina…</button>
               <button class="l-btn" data-nav onclick={toggleSelect} disabled={!ui.total} title="Modalità selezione: il clic spunta i video">Seleziona</button>
             {/if}
@@ -363,6 +387,7 @@
             <Groups onPlay={startPlay} />
           {:else}
             <Grid bind:this={grid} onPlay={startPlay} />
+          {/if}
           {/if}
         {/if}
       </main>
@@ -377,6 +402,7 @@
             {#if j.total}<span class="job-bar"><i style:width={`${Math.min(100, ((j.done || 0) / j.total) * 100)}%`}></i></span>{/if}
             <span class="job-text">{j.error || j.text || ''}{#if j.total && !j.finished} · {j.done || 0}/{j.total}{/if}</span>
             {#if j.id === 'convert' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().convertCancel()}>Ferma</button>{/if}
+            {#if j.id === 'faces' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().facesCancel()}>Ferma</button>{/if}
           </div>
         {/each}
         {#if scanning}<span class="l-muted">La Libreria resta utilizzabile durante la scansione.</span>{/if}
@@ -387,6 +413,8 @@
     {#if ui.dialog?.kind === 'trash'}<TrashDialog ids={ui.dialog.ids} />{/if}
     {#if ui.dialog?.kind === 'rename'}<RenameDialog ids={ui.dialog.ids} scope={ui.dialog.scope} sourceId={ui.dialog.sourceId ?? null} folder={ui.dialog.folder || ''} />{/if}
     {#if ui.dialog?.kind === 'convert'}<ConvertDialog ids={ui.dialog.ids} />{/if}
+    {#if ui.dialog?.kind === 'faces'}<FacesDialog ids={ui.dialog.ids} filters={ui.dialog.filters} />{/if}
+    {#if ui.dialog?.kind === 'who'}<WhoDialog faceIds={ui.dialog.faceIds} imgs={ui.dialog.imgs} candidates={ui.dialog.candidates} />{/if}
     {#if ui.dialog?.kind === 'roles'}<RolesDialog sourceId={ui.dialog.sourceId} onSaved={(id) => scan(id)} />{/if}
     {#if ui.dialog?.kind === 'osk'}<Osk />{/if}
     {#if ui.dialog?.kind === 'help'}<Help />{/if}

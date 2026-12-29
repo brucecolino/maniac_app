@@ -2,13 +2,13 @@
   import * as api from '../api';
   import type { Filters, FolderNode, HiddenFolder } from '../api';
   import { ui, setFilters, refreshFacets, toast } from '../state.svelte';
-  import { askRename } from '../actions';
+  import { askRename, askFaces } from '../actions';
 
   let { onAddFolder, onScan }: { onAddFolder: () => void; onScan: (id?: number) => void } = $props();
 
   const COLLECTIONS: [string, string][] = [
     ['all', 'Tutti i video'], ['recent', 'Aggiunti di recente'], ['favorites', 'Preferiti'],
-    ['unsorted', 'Da smistare'], ['unanalyzed', 'Non analizzati'], ['noPerformer', 'Senza performer'],
+    ['unsorted', 'Da smistare'], ['unanalyzed', 'Volti da analizzare'], ['faceCheck', 'Volti da confermare'], ['noPerformer', 'Senza performer'],
     ['noCategory', 'Senza categoria'], ['suggested', 'Con suggerimenti'], ['identified', 'Riconosciuti su StashDB'],
     ['duplicates', 'Duplicati'], ['missing', 'Non più trovati'],
   ];
@@ -138,6 +138,7 @@
             <button data-nav onclick={() => { menuFor = null; onScan(s.id); }}>Riscansiona</button>
             <button data-nav onclick={() => { menuFor = null; ui.dialog = { kind: 'roles', sourceId: s.id }; }}>Come leggo le sottocartelle…</button>
             <button data-nav onclick={() => { menuFor = null; api.bridge().reveal(s.path); }}>Apri in Esplora risorse</button>
+            <button data-nav onclick={() => { menuFor = null; askFaces([], { sourceId: s.id }); }}>Analizza i performer…</button>
             <button data-nav onclick={() => { menuFor = null; askRename([], 'folder', { sourceId: s.id }); }}>Rinomina i file…</button>
             <button data-nav onclick={() => setHidden(s.id, '', true)}>Nascondi (resta nel catalogo)</button>
             <button data-nav class="bad" onclick={() => removeSource(s.id)}>Togli dalla Libreria</button>

@@ -2,7 +2,7 @@
 // Schema del catalogo della Libreria. Ogni modifica incrementa VERSION e aggiunge
 // un passo in MIGRATIONS: i database esistenti si aggiornano all'avvio.
 
-const VERSION = 2;
+const VERSION = 3;
 
 const BASE = `
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
@@ -168,6 +168,35 @@ const MIGRATIONS = {
   // 2: cartelle nascoste dalla vista (l'elenco sta in meta.hiddenFolders)
   2: `ALTER TABLE files ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
       CREATE INDEX IF NOT EXISTS files_hidden ON files(hidden) WHERE hidden = 1;`,
+  // 3: volti trovati nei video (uno per persona e per video) e impronta della foto di ogni performer
+  3: `CREATE TABLE IF NOT EXISTS faces(
+        id INTEGER PRIMARY KEY,
+        file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+        idx INTEGER NOT NULL,
+        model TEXT NOT NULL,
+        emb BLOB NOT NULL,
+        img TEXT,
+        n INTEGER,
+        q REAL,
+        t REAL,
+        step REAL,
+        times TEXT NOT NULL DEFAULT '[]',
+        performer_id INTEGER REFERENCES performers(id) ON DELETE SET NULL,
+        conf TEXT,
+        score REAL,
+        source TEXT NOT NULL DEFAULT 'auto',
+        candidates TEXT NOT NULL DEFAULT '[]',
+        grp INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS faces_file ON faces(file_id);
+      CREATE INDEX IF NOT EXISTS faces_performer ON faces(performer_id);
+      CREATE INDEX IF NOT EXISTS faces_grp ON faces(grp) WHERE grp IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS performer_photos(
+        performer_id INTEGER PRIMARY KEY REFERENCES performers(id) ON DELETE CASCADE,
+        model TEXT NOT NULL,
+        emb BLOB,
+        updated INTEGER
+      );`,
 };
 
 module.exports = { VERSION, BASE, MIGRATIONS };

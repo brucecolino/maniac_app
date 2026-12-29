@@ -4,10 +4,7 @@ import av
 
 av.logging.set_level(av.logging.PANIC)
 
-
-def duration(path):
-    with av.open(path) as c:
-        return c.duration / av.time_base if c.duration else 0.0
+_ROT = {90: cv2.ROTATE_90_COUNTERCLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_CLOCKWISE}
 
 
 def plan(dur, every=10.0, lo=24, hi=160):
@@ -29,36 +26,58 @@ def _fit(img, max_side):
     return img
 
 
+def _key_packet(c, st, cc):
+    """Legge un solo pacchetto chiave e svuota subito il decodificatore. Il modo normale
+    aspetta i pacchetti seguenti per riordinare i fotogrammi: su un disco meccanico sono
+    decine di MB per ogni istante, dieci volte più lento."""
+    for i, pk in enumerate(c.demux(st)):
+        if pk.dts is None or i > 600:
+            return None
+        if pk.is_keyframe:
+            fr = cc.decode(pk) or cc.decode(None)
+            cc.flush_buffers()
+            return fr[0] if fr else None
+    return None
+
+
 def sample(path, times=None, max_side=1280, **kw):
     """Genera (secondi, immagine BGR). Salta i fotogrammi già dati e quelli rovinati."""
     with av.open(path) as c:
         if not c.streams.video:
             return
         st = c.streams.video[0]
-        st.thread_type = 'AUTO'
-        st.codec_context.skip_frame = 'NONKEY'
+        cc = st.codec_context
+        cc.thread_type = 'SLICE'
         tb = float(st.time_base)
         dur = float(st.duration * tb) if st.duration else (c.duration / av.time_base if c.duration else 0)
         start = (st.start_time or 0) * tb
-        rot = 0
-        last = None
+        last, fast, empty = None, True, 0
         for t in (times if times is not None else plan(dur, **kw)):
-            try:
-                c.seek(int((t + start) / tb), stream=st, backward=True, any_frame=False)
-                fr = next(c.decode(st), None)
-            except (av.error.FFmpegError, StopIteration, ValueError):
-                continue
-            if fr is None or fr.pts is None or fr.pts == last:
+            fr = None
+            for _ in range(2):
+                try:
+                    c.seek(int((t + start) / tb), stream=st, backward=True, any_frame=False)
+                    if fast:
+                        fr = _key_packet(c, st, cc)
+                    else:
+                        cc.skip_frame = 'NONKEY'
+                        fr = next(c.decode(st), None)
+                except (av.error.FFmpegError, StopIteration, ValueError):
+                    fr = None
+                if fr is not None or not fast or last is not None:
+                    break
+                empty += 1
+                if empty < 2:
+                    break
+                fast = False  # flussi che non danno il fotogramma dal solo pacchetto chiave
+            if fr is None or (fr.pts is not None and fr.pts == last):
                 continue
             last = fr.pts
             try:
                 img = fr.to_ndarray(format='bgr24')
-                rot = getattr(fr, 'rotation', 0) or 0
             except (av.error.FFmpegError, ValueError):
                 continue
-            if rot:
-                k = {90: cv2.ROTATE_90_COUNTERCLOCKWISE, -90: cv2.ROTATE_90_CLOCKWISE, 270: cv2.ROTATE_90_CLOCKWISE,
-                     -270: cv2.ROTATE_90_COUNTERCLOCKWISE, 180: cv2.ROTATE_180, -180: cv2.ROTATE_180}.get(int(round(rot / 90) * 90))
-                if k is not None:
-                    img = cv2.rotate(img, k)
-            yield max(0.0, fr.pts * tb - start), _fit(img, max_side)
+            r = _ROT.get(int(round((getattr(fr, 'rotation', 0) or 0) / 90) * 90) % 360)
+            if r is not None:
+                img = cv2.rotate(img, r)
+            yield (max(0.0, fr.pts * tb - start) if fr.pts is not None else t), _fit(img, max_side)

@@ -3,6 +3,31 @@
 Tutte le versioni pubblicate di Maniac. L'app controlla questa lista dalla
 scheda **Info → Controlla aggiornamenti**.
 
+## 2.1.0 — non ancora pubblicata
+
+### Performer riconosciuti dai video
+- Dalla Libreria si possono **analizzare i performer nei video**: uno, quelli
+  scelti, una cartella o tutti. Maniac legge i volti e li confronta con le foto
+  StashDB dei performer che hai già in catalogo, con le cartelle che portano il
+  loro nome e con i volti che confermi tu. Circa un secondo a video con la scheda
+  video; si può fermare quando si vuole e quello che ha trovato resta.
+- La scheda del video mostra i volti trovati e **i momenti in cui ogni performer
+  compare**: un clic sulla striscia apre il video in quel punto.
+- Nuova vista **Volti**: da confermare, senza nome (lo stesso volto in più video
+  si nomina una volta sola) e "forse la stessa persona", per unire i performer
+  finiti in catalogo con due nomi. Conferme, nomi e scarti si annullano; l'unione
+  dei performer no, e lo dice prima.
+- Entrano da soli in catalogo solo i riconoscimenti certi; gli altri aspettano la
+  tua conferma. Volti, foto e confronti restano sul PC.
+- Alla prima analisi Maniac scarica i modelli (circa 500 MB), dopo averlo detto.
+
+### Playlist e cronologia
+- Una scheda sola: sopra le **playlist salvate**, con anteprima a scelta
+  (automatica, un'immagine o un momento di un video), sotto la cronologia.
+- Tasto destro sul player: **svuota la playlist** di quel player o di tutti, con
+  Annulla. I file non vengono toccati.
+- Tolta la scheda Esplora.
+
 ## 2.0.0 — 2026-12-29
 
 ### Libreria

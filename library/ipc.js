@@ -7,6 +7,9 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { app, ipcMain, protocol, net, utilityProcess, dialog, shell } = require('electron');
 
+const createFaces = require('./faces');
+const createFacesJob = require('./faces-job');
+
 const SCHEME = 'maniac-thumb';
 
 // Va chiamata prima di app.whenReady.
@@ -18,7 +21,7 @@ function registerSchemes() {
 
 // Metodi del servizio che il renderer può chiamare direttamente.
 const PUBLIC = new Set(['sources.list', 'sources.remove', 'sources.setRoles', 'scan', 'query', 'ids', 'facets',
-  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'renamePlan', 'folderList', 'convertInfo', 'setHidden', 'hiddenFolders', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'feedback', 'importLegacy']);
+  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'renamePlan', 'folderList', 'convertInfo', 'setHidden', 'hiddenFolders', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'feedback', 'importLegacy', ...createFaces({}).PUBLIC]);
 
 function setup(opts) {
   const { getWindow, resBase, streamWorker, snapshotsDir, writeJsonTemp } = opts;
@@ -80,6 +83,12 @@ function setup(opts) {
   // ── miniature ────────────────────────────────────────────────────────
   protocol.handle(SCHEME, (req) => {
     const u = new URL(req.url);
+    // Volti trovati nei video (f) e foto dei performer già in catalogo (p).
+    const extra = u.hostname === 'f' ? /^\/(([0-9a-f]{2})[0-9a-f]{14}_\d{1,3})\.jpg$/.exec(u.pathname) : u.hostname === 'p' ? /^\/(\d{1,12})\.jpg$/.exec(u.pathname) : null;
+    if (extra) {
+      const file = u.hostname === 'f' ? path.join(dataDir, 'faces', extra[2], extra[1] + '.jpg') : path.join(dataDir, 'performers', extra[1] + '_a.jpg');
+      return fs.existsSync(file) ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });
+    }
     const m = /^\/([0-9a-f]{16})\.jpg$/.exec(u.pathname);
     if (!m) return new Response('', { status: 404 });
     const file = path.join(thumbsDir, m[1].slice(0, 2), m[1] + (u.hostname === 's' ? '_s16' : '') + '.jpg');
@@ -327,6 +336,12 @@ function setup(opts) {
     return { ok: true };
   });
 
+  // ── volti: chi c'è nei video ─────────────────────────────────────────
+  const facesJob = createFacesJob({ call, send, spawnWorker: opts.spawnWorker, writeJsonTemp, dataDir });
+  ipcMain.handle('library:facesCheck', (_e, o) => facesJob.check(o || {}));
+  ipcMain.handle('library:facesRun', (_e, o) => facesJob.run(o || {}));
+  ipcMain.handle('library:facesCancel', () => facesJob.cancel());
+
   ipcMain.handle('library:cancelMove', () => {
     for (const p of moveJobs.values()) { try { p.kill(); } catch (_) {} }
     return { ok: true };
@@ -334,6 +349,7 @@ function setup(opts) {
 
   app.on('before-quit', () => {
     for (const w of watchers.values()) { try { w.close(); } catch (_) {} }
+    facesJob.cancel();
     try { child && child.kill(); } catch (_) {}
   });
 

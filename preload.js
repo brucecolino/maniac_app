@@ -318,6 +318,9 @@ contextBridge.exposeInMainWorld('maniac', {
     untrash:    (token) => ipcRenderer.invoke('library:untrash', token),
     convert:    (ids, opts) => ipcRenderer.invoke('library:convert', { ids, opts }),
     convertCancel: () => ipcRenderer.invoke('library:convertCancel'),
+    facesCheck: (o) => ipcRenderer.invoke('library:facesCheck', o || {}),
+    facesRun:   (o) => ipcRenderer.invoke('library:facesRun', o || {}),
+    facesCancel: () => ipcRenderer.invoke('library:facesCancel'),
     onEvent: (cb) => {
       const h = (_e, msg) => cb(msg);
       ipcRenderer.on('library:event', h);

@@ -1,7 +1,7 @@
 // Azioni su uno o più video, usate dal menu, dalla barra di selezione e dalla scheda.
 import * as api from './api';
-import type { FileRow } from './api';
-import { ui, selection, findRow, toast, refreshFacets, reload } from './state.svelte';
+import type { FileRow, Filters, Person } from './api';
+import { ui, selection, findRow, toast, refreshFacets, reload, reloadSoon, setJob } from './state.svelte';
 
 export async function rowsFor(ids: number[]): Promise<FileRow[]> {
   const known = ids.map(id => findRow(id));
@@ -54,6 +54,70 @@ export function askRename(ids: number[], scope?: 'ids' | 'folder' | 'view' | 'al
 export function askConvert(ids: number[]) {
   ui.menu = null;
   if (ids.length) ui.dialog = { kind: 'convert', ids: ids.map(Number) };
+}
+
+// ─── performer e volti ───────────────────────────────────────────────────
+export function askFaces(ids: number[], filters?: Filters) {
+  ui.menu = null;
+  ui.dialog = { kind: 'faces', ids: ids.map(Number), filters };
+}
+
+export function askWho(faceIds: number[], imgs: string[], candidates: Person[]) {
+  ui.dialog = { kind: 'who', faceIds: faceIds.map(Number), imgs: [...imgs], candidates: JSON.parse(JSON.stringify(candidates)) };
+}
+
+export async function runFaces(o: Record<string, unknown>) {
+  const label = o.mode === 'match' ? 'Confronto i volti' : 'Performer nei video';
+  setJob('faces', { label, text: 'Avvio…', done: 0, total: 0, finished: false, error: undefined });
+  try {
+    const r = await api.bridge().facesRun(JSON.parse(JSON.stringify(o)));
+    if (!r.ok) { setJob('faces', { error: r.error || 'analisi non riuscita', finished: true }); toast('Analisi non riuscita: ' + (r.error || '')); return; }
+    const parts: string[] = [];
+    if (r.videos) parts.push(`${r.videos} video analizzati, ${r.named} con almeno un nome`);
+    if (r.changed) parts.push(`${r.changed} video aggiornati`);
+    if (!parts.length) parts.push(r.stopped ? 'Fermata' : 'Nessuna novità');
+    else if (r.stopped) parts.push('fermata');
+    if (r.failed.length) parts.push(`${r.failed.length} non letti (${r.failed[0].name}: ${r.failed[0].error})`);
+    if (r.gpu === false) parts.push('la scheda video non è disponibile: ho usato il processore, più lento');
+    if (r.warn) parts.push(r.warn);
+    setJob('faces', { label, text: parts.join(' · '), finished: true, error: undefined });
+    ui.facesRev++;
+    await refreshFacets();
+    reload(true);
+    toast(parts.join(' · '), ui.view === 'faces' ? undefined : { label: 'Rivedi i volti', run: () => { ui.detailId = null; ui.view = 'faces'; } }, 15000);
+  } catch (e) {
+    setJob('faces', { error: (e as Error).message, finished: true });
+  }
+}
+
+function facesChanged() {
+  ui.facesRev++;
+  refreshFacets();
+  reloadSoon();
+}
+function undoFaces(prev: unknown) {
+  return { label: 'Annulla', run: () => { api.call('faceRestore', { prev }).then(facesChanged).catch((e) => toast(e.message)); } };
+}
+export async function nameFaces(faceIds: number[], who: { performerId?: number; name?: string }) {
+  try {
+    const r = await api.call('faceName', { faceIds: faceIds.map(Number), ...who });
+    facesChanged();
+    toast(`${r.performer.name}: salvato in ${r.files === 1 ? '1 video' : r.files + ' video'}`, undoFaces(r.prev), 9000);
+  } catch (e) { toast((e as Error).message); }
+}
+export async function rejectFaces(faceIds: number[]) {
+  try {
+    const r = await api.call('faceReject', { faceIds: faceIds.map(Number) });
+    facesChanged();
+    toast('Tolto: per questo video non lo propongo più', undoFaces(r.prev), 9000);
+  } catch (e) { toast((e as Error).message); }
+}
+export async function ignoreFaces(faceIds: number[]) {
+  try {
+    const r = await api.call('faceIgnore', { faceIds: faceIds.map(Number) });
+    facesChanged();
+    toast('Volto ignorato', undoFaces(r.prev), 9000);
+  } catch (e) { toast((e as Error).message); }
 }
 
 export async function trash(ids: number[]) {

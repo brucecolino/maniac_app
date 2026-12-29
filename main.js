@@ -3344,6 +3344,7 @@ app.whenReady().then(() => {
     getWindow: () => mainWindow,
     resBase: _resBase,
     streamWorker: _streamWorker,
+    spawnWorker: pyBridge.spawnWorker,
     runOneShot: _runOneShot,
     snapshotsDir: _snapshotsDir,
     writeJsonTemp: _writeJsonTemp,
