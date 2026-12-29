@@ -510,6 +510,9 @@ def parse_filename(filename):
 # ─────────────────────────────────────────────────────────────────────
 # Cache persistente (userData)
 # ─────────────────────────────────────────────────────────────────────
+ANY_AGE = float('inf')
+
+
 class Cache:
     def __init__(self, path):
         if os.path.dirname(path):
@@ -650,13 +653,14 @@ class Stash:
             self.disable('StashDB non raggiungibile: proseguo senza')
         return None
 
-    def by_fingerprints(self, algo, hashes, on_batch=None):
+    def by_fingerprints(self, algo, hashes, on_batch=None, cached=False):
+        """cached: solo le risposte già in casa, di qualunque età, senza rete."""
         out, todo = {}, []
         for h in hashes:
-            hit, val = self.cache.lookup('fp:' + algo, h, 90 * DAY, 7 * DAY)
+            hit, val = self.cache.lookup('fp:' + algo, h, *((ANY_AGE, ANY_AGE) if cached else (90 * DAY, 7 * DAY)))
             if hit:
                 out[h] = val
-            else:
+            elif not cached:
                 todo.append(h)
         if on_batch:
             on_batch(len(hashes) - len(todo))
@@ -689,12 +693,12 @@ class Stash:
         self.cache.put_lookup('scene', key, res)
         return res
 
-    def search_performer(self, term, limit=5):
+    def search_performer(self, term, limit=5, stale=False):
         term = (term or '').strip()[:80]
         if not term:
             return []
         key = '%d:%s' % (limit, term.lower())
-        hit, val = self.cache.lookup('perf', key, 60 * DAY, 30 * DAY)
+        hit, val = self.cache.lookup('perf', key, *((ANY_AGE, ANY_AGE) if stale else (60 * DAY, 30 * DAY)))
         if hit:
             return val or []
         data = self._gql(Q_PERF, {'t': term, 'l': limit})
@@ -956,13 +960,18 @@ class Analyzer:
                             self.cfg.get('extraCategories'))
         self.lib = lib
         items = lib['items']
+        # La Libreria indica i video uno per uno: il resto della cartella serve solo a imparare.
+        only = self.cfg.get('files')
+        only = {_pkey(p) for p in only} if isinstance(only, list) else None
+        self.chosen = only is not None
         for i, it in enumerate(items):
             it['id'] = i
             it['parsed'] = parse_filename(it['name'])
             it['performers'] = []
             it['scene'] = None
             it['sceneSource'] = it['sceneConf'] = None
-            it['inScope'] = it['ctx']['unsorted'] if self.scope == 'unsorted' else True
+            it['inScope'] = _pkey(it['path']) in only if only is not None else \
+                it['ctx']['unsorted'] if self.scope == 'unsorted' else True
             try:
                 st = os.stat(it['path'])
                 it['size'], it['mtime'] = st.st_size, st.st_mtime
@@ -1021,7 +1030,11 @@ class Analyzer:
             state['done'] += n
             prog.tick(min(state['done'], len(hashed)))
 
-        res = self.stash.by_fingerprints('OSHASH', sorted({it['oshash'] for it in hashed}), on_batch)
+        # Pochi video scelti: si chiede a StashDB solo di quelli. Del resto della libreria
+        # bastano le risposte già in casa, che servono a riconoscere cartelle e nomi.
+        ask = sorted({it['oshash'] for it in hashed if it['inScope'] or not self.chosen})
+        res = self.stash.by_fingerprints('OSHASH', sorted({it['oshash'] for it in hashed} - set(ask)), on_batch, cached=True)
+        res.update(self.stash.by_fingerprints('OSHASH', ask, on_batch))
         found = 0
         for it in hashed:
             sc = res.get(it['oshash'])
@@ -1064,7 +1077,7 @@ class Analyzer:
             by_name = None
             fsq = _squash(f['name'])
             if self.stash.enabled and len(fsq) >= 3:
-                cands = self.stash.search_performer(f['name'], 8)
+                cands = self.stash.search_performer(f['name'], 8, stale=self.chosen)
                 exact = [p for p in cands if any(_squash(x) == fsq for x in _names_of(p))]
                 if exact:
                     by_name = max(exact, key=lambda p: p.get('scene_count') or 0)
@@ -1302,6 +1315,23 @@ class Analyzer:
                 f = self.lib['perfFolders'][pf]
                 p = f['performer'] or {'id': None, 'name': f['name'], 'gender': None, 'aliases': []}
                 _merge_performer(it, p, 'folder', 'certain')
+
+    def catalog_people(self):
+        """Chi c'è già nel catalogo della Libreria (volti riconosciuti, nomi dati dall'utente)
+        e chi l'utente ha escluso da un video."""
+        people = {_pkey(k): v for k, v in (self.cfg.get('people') or {}).items()}
+        rejected = {_pkey(k): v for k, v in (self.cfg.get('rejected') or {}).items()}
+        if not people and not rejected:
+            return
+        for it in self.scope_items:
+            k = _pkey(it['path'])
+            for p in people.get(k, []):
+                _merge_performer(it, p, 'catalog', p.get('conf') or 'probable')
+            no = rejected.get(k)
+            if no:
+                ids, names = {p.get('id') for p in no if p.get('id')}, {_squash(p.get('name')) for p in no}
+                it['performers'] = [q for q in it['performers'] if q['source'] == 'folder' or not (
+                    q.get('id') in ids or _squash(q['name']) in names)]
 
     def stash_names(self):
         todo = [it for it in self.scope_items if not it['scene'] and not it['performers'] and it['parsed']['windows']]
@@ -1718,11 +1748,21 @@ class Analyzer:
         # per nome anche gli altri file degli stessi performer.
         self.build_dictionary()
         self.local_names(only_missing=True)
+        self.catalog_people()
         self.stash_names()
         self.find_duplicates()
         self.learn_categories()
         self.visual()
         items = self.plan()
+        if self.cfg.get('catalog'):
+            src = {it['id']: it for it in self.scope_items}
+            for o in items:
+                it = src[o['id']]
+                o['oshash'], o['phash'] = it['oshash'], it['phash']
+                o['unsorted'] = bool(it['ctx']['unsorted'])
+                o['stash'] = it['scene'] if it['sceneConf'] == 'certain' else None
+                o['catReason'] = _cat_reason(o['category']) if o['category'] else None
+                o['cast'] = [{k: q.get(k) for k in ('id', 'name', 'gender', 'aliases', 'source', 'conf')} for q in it['performers']]
         moves = Counter(i['conf'] for i in items if i['dest'])
         summary = {
             'root': self.root, 'layout': self.layout, 'scope': self.scope,
@@ -1754,6 +1794,10 @@ def _cat_reason(cat):
     return {'folder': 'Tipologia della cartella: %s', 'learned': 'Tipologia imparata dai tuoi file: %s',
             'name': 'Tipologia dal nome: %s', 'visual': 'Tipologia dalle immagini: %s',
             'learned+visual': 'Tipologia da nome e immagini: %s'}.get(cat['source'], '%s') % cat['name']
+
+
+def _pkey(path):
+    return os.path.normcase(os.path.abspath(path))
 
 
 def _safe_dirname(name):

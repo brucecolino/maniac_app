@@ -1451,6 +1451,14 @@ body.mv-solo[data-mvsolo="3"] #vGrid .xf-ov[data-pid="3"]{visibility:visible!imp
 /* Downloader list rows — compact list with optional thumb before title */
 /* Griglia download: colonne fisse → ogni file allineato in modo identico */
 .m2-dl-row{display:grid;grid-template-columns:24px 56px minmax(0,1fr) 110px 70px 130px;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--bd);border-radius:6px}
+/* Scheda stretta: titolo su tutta la larghezza, tipo, peso e azioni sotto */
+#dlList{container-type:inline-size}
+@container (max-width:600px){
+  .m2-dl-row{grid-template-columns:24px 56px auto minmax(0,1fr) auto;row-gap:4px}
+  .m2-dl-row>:nth-child(-n+2){grid-row:1/span 2}
+  .m2-dl-row>.m2-dl-info{grid-column:3/-1}
+  .m2-dl-row>.m2-dl-size{justify-self:start}
+}
 .m2-dl-row .m2-dl-chip{justify-self:end;font:600 9px/1 'JetBrains Mono',monospace;color:var(--t3);background:var(--s3);padding:3px 8px;border-radius:10px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .m2-dl-row .m2-dl-size{justify-self:end;font:600 11px 'JetBrains Mono',monospace;color:var(--t2);white-space:nowrap}
 .m2-dl-row .m2-dl-acts{display:flex;align-items:center;gap:4px;justify-content:flex-end}
@@ -1495,13 +1503,13 @@ body.mv-solo[data-mvsolo="3"] #vGrid .xf-ov[data-pid="3"]{visibility:visible!imp
 .m2-dl-row{user-select:none;cursor:default}
 .m2-dl-row.sel,.m2-dl-row.sel:hover{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 [data-theme="light"] .m2-dl-row.sel,[data-theme="light"] .m2-dl-row.sel:hover{background:#E9E0F6}
-.m2-dl-selbar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden;min-height:38px;box-sizing:border-box;padding:5px 10px;margin-bottom:8px;border:1px solid var(--accent);border-radius:8px;background:var(--s2);font:500 12px 'Inter';color:var(--t2)}
+.m2-dl-selbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:38px;box-sizing:border-box;padding:5px 10px;margin-bottom:8px;border:1px solid var(--accent);border-radius:8px;background:var(--s2);font:500 12px 'Inter';color:var(--t2)}
 .m2-dl-selbar b{color:var(--accent-hi)}
-.m2-dl-selbar.idle{border-color:var(--bd);background:transparent;color:var(--t3);font:400 11px 'Inter';white-space:nowrap;text-overflow:ellipsis}
+.m2-dl-selbar.idle{flex-wrap:nowrap;overflow:hidden;border-color:var(--bd);background:transparent;color:var(--t3);font:400 11px 'Inter';white-space:nowrap;text-overflow:ellipsis}
 [data-theme="light"] .m2-dl-selbar.idle{background:transparent;border-color:#D9D2E3}
 .m2-dl-selbar .sp{flex:1}
 .m2-dl-selbar .m2-btn{height:26px;padding:0 10px;font-size:11px}
-.m2-dl-selbar .m2-btn.danger{color:var(--err,#e55)}
+.m2-dl-selbar .m2-btn.danger{color:#fff}
 [data-theme="light"] .m2-dl-selbar{background:#FFFFFF}
 [data-theme="light"] .m2-dl-selbar b{color:#4a2e75}
 .m2-dl-thumbwrap{position:relative;width:56px;height:36px;flex:0 0 56px;border-radius:4px;overflow:hidden;background:var(--s3)}
@@ -1991,17 +1999,15 @@ body.lib-open .tb .mb:not(#mbLibrary)>button.on{background:transparent!important
     <div class="logo-box"><img src="../assets/maniac_logo.png" alt="M" onerror="this.onerror=null;this.src='assets/maniac_logo.png'"></div>
   </div>
 
-  <div class="mb" id="mbLibrary"><button onclick="openLibrary()" title="Libreria: tutti i tuoi video, cercabili e organizzati">Libreria</button></div>
   <div class="mb"><button onclick="openPanel('file')">File</button></div>
 
   <div class="mb" id="menuSettings">
     <button onmousedown="settingsMouseDown(event)" onmouseup="settingsMouseUp(event)" onmouseleave="settingsMouseLeave()" data-i18n="settings">Impostazioni</button>
     <div class="dd" id="ddSettings"></div>
   </div>
+  <div class="mb" id="mbLibrary"><button onclick="openLibrary()" title="Libreria: tutti i tuoi video, cercabili e organizzati">Libreria</button></div>
   <div class="mb"><button onclick="openPlaylistsTab()" data-i18n="plHistory">Playlist e cronologia</button></div>
-  <div class="mb"><button onclick="openPanel('ai')" data-i18n="analyze">Analizza</button></div>
   <div class="mb"><button onclick="openPanel('downloader')">Downloader</button></div>
-  <div class="mb"><button onclick="openPanel('organizer')">Organizer</button></div>
   <div class="mb"><button onclick="openPanel('info')" data-i18n="info">Info</button></div>
   <div class="mb tb-off" id="tbMore">
     <button onclick="tbMoreToggle()" title="Altre voci" aria-label="Altre voci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="16" height="16"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -5644,10 +5650,8 @@ function openPanel(name){
   }
   const sp=$('sideP');
   sp.classList.add('open');
-  const max=Math.floor(window.innerWidth/2);
-  const w=S.spWidth?Math.max(360,Math.min(max,S.spWidth)):440;
-  sp.style.width=w+'px';
-  const title={file:'File',playlist:t('plHistory'),settings:t('settings'),ai:'Analizza',downloader:'Downloader',tags:'Tags',favorites:'Preferiti',organizer:'Organizer',info:'Info',history:'Cronologia',webcam:'Webcam · Player '+(S.webcamPlayer+1),audioin:'Audio Input',subtitles:'Sottotitoli · Player '+(S.panelPlayer+1)}[name]||'';
+  sp.style.width=_spClamp(S.spWidth||SP_MIN)+'px';
+  const title={file:'File',playlist:t('plHistory'),settings:t('settings'),ai:'Elementi riconosciuti',downloader:'Downloader',tags:'Tags',favorites:'Preferiti',organizer:'Organizer',info:'Info',history:'Cronologia',webcam:'Webcam · Player '+(S.webcamPlayer+1),audioin:'Audio Input',subtitles:'Sottotitoli · Player '+(S.panelPlayer+1)}[name]||'';
   $('spTitle').textContent=title;
   // Multi player button — solo nei pannelli che lo prevedono. Altrove rimane vuoto.
   const _mEl=document.getElementById('spMulti');
@@ -5674,7 +5678,18 @@ function openPanel(name){
 function closePanel(){S.panel=null;$('sideP').classList.remove('open');document.body.classList.remove('downloader-mode');}
 
 // ═══ SIDE PANEL RESIZE ═══
+// Sotto SP_MIN i pulsanti delle schede non ci starebbero: la scheda non si stringe oltre
+// (in una finestra più piccola di così la occupa tutta).
+const SP_MIN=460;
 let _spR={act:false,x:0,w:0};
+function _spClamp(w){
+  const min=Math.min(SP_MIN,window.innerWidth);
+  return Math.max(min,Math.min(Math.max(min,Math.floor(window.innerWidth/2)),w));
+}
+window.addEventListener('resize',()=>{
+  const sp=$('sideP');
+  if(sp&&sp.classList.contains('open'))sp.style.width=_spClamp(S.spWidth||SP_MIN)+'px';
+});
 function startSpResize(e){
   const sp=$('sideP');if(!sp||!sp.classList.contains('open'))return;
   _spR.act=true;_spR.x=e.clientX;_spR.w=sp.offsetWidth;
@@ -5685,8 +5700,7 @@ function startSpResize(e){
 window.addEventListener('mousemove',e=>{
   if(!_spR.act)return;
   const dx=e.clientX-_spR.x;
-  const max=Math.floor(window.innerWidth/2);
-  const nw=Math.max(360,Math.min(max,_spR.w+dx));
+  const nw=_spClamp(_spR.w+dx);
   const sp=$('sideP');sp.style.width=nw+'px';S.spWidth=nw;
 });
 window.addEventListener('mouseup',()=>{
@@ -8250,8 +8264,8 @@ function renderAI(){
     ${tabsHtml}
     <div class="sg" style="margin:0 0 10px 0">
       <div class="sg-lbl">CARTELLA DA ANALIZZARE</div>
-      <div style="display:flex;gap:8px;align-items:stretch">
-        <input id="aiFolderInp" type="text" readonly value="${(S.aiFolder||'').replace(/"/g,'&quot;')}" placeholder="Seleziona una cartella…" style="flex:1;height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--t1);font:400 11px/1 'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch">
+        <input id="aiFolderInp" type="text" readonly value="${(S.aiFolder||'').replace(/"/g,'&quot;')}" placeholder="Seleziona una cartella…" style="flex:1 1 180px;min-width:0;height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--t1);font:400 11px/1 'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box">
         <button onclick="aiPickFolder()" style="height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--t1);font-size:11px;cursor:pointer;white-space:nowrap">Sfoglia</button>
         <button onclick="openAnalyzeWizard(S.aiFolder||'')" style="height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">Wizard</button>
         <button onclick="runAnalysisOnSelectedFolder()" style="height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--p);background:transparent;color:var(--p);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap" title="Analizza la cartella selezionata">Analisi</button>
@@ -8789,9 +8803,9 @@ function renderDownload(){
         </div>
       </div>
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-top:10px;border-top:1px solid var(--stroke)">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;padding-top:10px;border-top:1px solid var(--stroke)">
       <div class="m2-micro">DOWNLOAD${active?` <span style="color:var(--accent-hi);text-transform:none;letter-spacing:0;font:500 11px 'Inter'">(${active} ATTIVO)</span>`:''}</div>
-      <div style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         ${iconBtn('<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>','Pausa selezionati','dlPauseSelected()')}
         ${iconBtn('<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M8 5v14l11-7z"/></svg>','Riprendi selezionati','dlResumeSelected()')}
         ${iconBtn('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6L9 17l-5-5"/><path d="M4 21h16"/></svg>','Rimuovi dalla lista i terminati (completati, in errore, annullati)','dlClearDone()')}
@@ -9350,6 +9364,14 @@ function dlUpdateCfg(){
 }
 // Stato di Maniac letto dalla Libreria (S è una const: non sta su window).
 window.maniacHost={get S(){return S;}};
+// File spostati dalla Libreria o dalla sua analisi continua: playlist, recenti e tag li seguono.
+try{
+  window.maniac.library.onEvent(m=>{
+    if(m.event==='moved')_loRemap(m.data.pairs,false);
+    else if(m.event==='auto'&&m.data.finished&&m.data.moved&&!(window.ManiacLibrary&&window.ManiacLibrary.isOpen()))
+      toast('Libreria: '+(m.data.moved===1?'1 video nuovo messo a posto':m.data.moved+' video nuovi messi a posto'));
+  });
+}catch(_){}
 function openLibrary(){
   closeMenus();
   if(window.ManiacLibrary&&window.ManiacLibrary.open){window.ManiacLibrary.open();return;}
@@ -14207,10 +14229,13 @@ async function _loUndo(){
 // Spenta di suo. Accesa, ogni tot minuti rianalizza le cartelle da smistare — con
 // la cache è questione di secondi — e sposta da sola solo ciò che rientra nella
 // soglia scelta, mai i doppioni, lasciando snapshot e cronologia per tornare indietro.
-function _loAutoInit(){
+async function _loAutoInit(){
   if(window._loAutoTimer){clearInterval(window._loAutoTimer);window._loAutoTimer=null;}
   const c=_loCfg();
   if(!c.autoOrganize||!c.root)return;
+  // Una cartella che sta nella Libreria la segue già la sua analisi continua: qui restano le altre.
+  const norm=p=>String(p||'').replace(/[\\/]+$/,'').toLowerCase();
+  try{const L=await window.maniac.library.call('sources.list',{});if(Array.isArray(L)&&L.some(s=>norm(s.path)===norm(c.root)))return;}catch(_){}
   window._loAutoTimer=setInterval(()=>{_loAutoRun();},Math.max(5,+c.autoIntervalMin||15)*60000);
   setTimeout(()=>{_loAutoRun();},60000);
 }
@@ -16042,9 +16067,9 @@ function _cmdpRegistry(){
     {id:'p-queue',l:'Playlist in riproduzione',k:'panel',i:icon('playlist'),h:'Coda del player attivo',x:()=>openQueue(S.activePlayer||0)},
     {id:'a-clear-pl',l:'Svuota la playlist del player attivo',k:'action',i:'',x:()=>clearPlaylists([S.activePlayer||0])},
     {id:'a-clear-all',l:'Svuota le playlist di tutti i player',k:'action',i:'',x:()=>clearPlaylists()},
-    {id:'p-ai',l:'Analizza',k:'panel',i:icon('brain'),h:'AI face/place/object',x:()=>openPanel('ai')},
+    {id:'p-ai',l:'Elementi riconosciuti',k:'panel',i:icon('brain'),h:'Persone, luoghi, oggetti e collegamenti',x:()=>openPanel('ai')},
     {id:'p-downloader',l:'Downloader',k:'panel',i:icon('download'),x:()=>openPanel('downloader')},
-    {id:'p-organizer',l:'Organizer',k:'panel',i:icon('folder'),x:()=>openPanel('organizer')},
+    {id:'p-organizer',l:'Organizer classico',k:'panel',i:icon('folder'),h:'Foto, musica e altri file; istantanee per annullare',x:()=>openPanel('organizer')},
     {id:'p-history',l:'Cronologia',k:'panel',i:icon('reload'),x:()=>openPanel('history')},
     {id:'p-tags',l:'Tags',k:'panel',i:icon('bookmark'),x:()=>openPanel('tags')},
     {id:'p-settings',l:'Impostazioni',k:'panel',i:icon('settings'),x:()=>openPanel('settings')},

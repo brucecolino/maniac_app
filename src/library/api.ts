@@ -51,7 +51,19 @@ export interface FileDetail extends FileRow {
   play_count: number;
 }
 
-export interface Source { id: number; path: string; name: string; roles: Record<string, string>; last_scan: number | null; files: number; visible?: number }
+export interface Source { id: number; path: string; name: string; roles: Record<string, string>; last_scan: number | null; files: number; visible?: number; auto: AutoSettings }
+// Analisi continua di una cartella e registro di cosa ha fatto
+export interface AutoSettings { on: boolean; move: 'certain' | 'probable' | 'no'; faces: boolean }
+export interface AutoEntry { at: number; id: number; sourceId: number; name: string; path: string | null; who: string[]; scene: string | null; category: string | null; to: string | null; proposed: string | null; conf: string; reason: string; snapshot: string | null; undone?: boolean }
+// Un video riconosciuto e la cartella dove starebbe bene
+export interface PlanItem {
+  id: number; sourceId: number; root: string; path: string; name: string; size: number; oshash: string | null;
+  dest: string | null; destRel: string | null; newFolder: boolean; conf: string; reason: string; unsorted: boolean;
+  who: string | null; performers: string[]; category: string | null;
+  scene: { title: string; studio: string; conf: string } | null; dup: { kind: string; of: string } | null;
+}
+export interface IdentifyResult { ok: boolean; busy?: boolean; stopped: boolean; error: string | null; items: PlanItem[]; scenes: number; people: number; categories: number; warn: string | null; stash: { enabled: boolean; requests: number; disabled: string | null } | null }
+export interface OrganizeRules { layout: string; createPerformerFolders: boolean; minPerformerFiles: number }
 export interface Facets {
   sources: Source[];
   collections: Record<string, number>;
@@ -99,7 +111,7 @@ export interface Filters {
   hasPerformer?: 'yes' | 'no';
   ids?: number[];
 }
-export interface Sort { by: string; dir: 'asc' | 'desc' }
+export interface Sort { by: string; dir: 'asc' | 'desc'; seed?: number }
 
 export interface Destination { kind: 'category' | 'performer'; name: string; rel: string; path: string; n?: number; source?: string | null }
 
@@ -119,6 +131,8 @@ interface LibraryBridge {
   facesCheck(o?: Record<string, unknown>): Promise<{ ok: boolean; error?: string; missing: [string, number][]; running: boolean }>;
   facesRun(o: Record<string, unknown>): Promise<FacesResult>;
   facesCancel(): Promise<any>;
+  identify(o: Record<string, unknown>): Promise<IdentifyResult>;
+  identifyCancel(): Promise<any>;
   onEvent(cb: (msg: { event: string; data: any }) => void): () => void;
   onMove(cb: (msg: any) => void): () => void;
 }
@@ -130,6 +144,11 @@ interface Host {
   maniacHost?: { S?: any };
   togglePlay?: (pid: number) => void;
   setMulti?: (n: number) => void;
+  saveConfig?: () => void;
+  openPanel?: (name: string) => void;
+  openLibOrganizer?: () => void;
+  openAnalyzeWizard?: (path: string) => void;
+  openAutoTagWizard?: (path: string) => void;
 }
 
 const host = window as unknown as Host;
@@ -157,7 +176,7 @@ export const facets = () => call<Facets>('facets');
 export const fileDetail = (id: number) => call<FileDetail>('file', { id });
 export const performer = (id: number) => call<any>('performer', { id });
 
-export const thumbUrl = (h: string | null, sprite = false) => (h ? `maniac-thumb://${sprite ? 's' : 't'}/${h}.jpg` : '');
+export const thumbUrl = (h: string | null, kind: 't' | 's' | 'l' = 't') => (h ? `maniac-thumb://${kind}/${h}.jpg` : '');
 
 export function players(): number {
   const S = hostS();
@@ -197,6 +216,31 @@ function seekWhenReady(playerId: number, path: string, at: number) {
 
 export function hostToast(msg: string) {
   if (host.toast) host.toast(msg);
+}
+
+// Regole di sistemazione condivise con l'Organizer di Maniac (S.libOrgCfg).
+export function organizeRules(): OrganizeRules {
+  const c = hostS()?.libOrgCfg || {};
+  return {
+    layout: ['current', 'category_performer', 'performer_category'].includes(c.layout) ? c.layout : 'current',
+    createPerformerFolders: c.createPerformerFolders !== false,
+    minPerformerFiles: c.minPerformerFiles >= 1 ? c.minPerformerFiles : 5,
+  };
+}
+export function saveOrganizeRules(r: OrganizeRules) {
+  const S = hostS();
+  if (!S) return;
+  S.libOrgCfg = { ...(S.libOrgCfg || {}), ...r };
+  host.saveConfig?.();
+}
+
+// Gli strumenti di sempre (volti/luoghi/oggetti, organizer passo passo e classico).
+export function openTool(t: 'elements' | 'wizard' | 'autotag' | 'liborg' | 'classic') {
+  if (t === 'elements') host.openPanel?.('ai');
+  else if (t === 'classic') host.openPanel?.('organizer');
+  else if (t === 'wizard') host.openAnalyzeWizard?.('');
+  else if (t === 'autotag') host.openAutoTagWizard?.('');
+  else host.openLibOrganizer?.();
 }
 
 export function legacyData() {

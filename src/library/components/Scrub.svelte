@@ -16,7 +16,8 @@
   import * as api from '../api';
 
   interface Row { id: number; oshash: string | null; path: string; name: string; duration: number | null; thumb: number }
-  let { row, big = false }: { row: Row; big?: boolean } = $props();
+  // `large`: anteprima mostrata molto grande, si usa un fotogramma a risoluzione piena.
+  let { row, big = false, large = false }: { row: Row; big?: boolean; large?: boolean } = $props();
 
   let hovering = $state(false);
   let scrubbing = $state(false);
@@ -42,6 +43,13 @@
     spriteAsked = false;
     frameReady = false;
     scrubbing = false;
+  });
+
+  let sharp = $state(0);
+  $effect(() => {
+    const id = row.id;
+    if (!large || row.thumb !== 1 || sharp === id) return;
+    api.call<{ ok: boolean }>('bigThumb', { id }).then((r) => { if (r.ok && row.id === id) sharp = id; }).catch(() => {});
   });
 
   const useVideo = $derived(PLAYABLE.test(row.name) && !videoFailed);
@@ -110,12 +118,13 @@
 <span
   class="scrub"
   class:big
+  class:scrubbing
   role="presentation"
   onmouseenter={() => (hovering = true)}
   onmouseleave={() => { hovering = false; onLeaveBar(); }}
 >
   {#if row.thumb === 1}
-    <img src={api.thumbUrl(row.oshash)} alt="" loading="lazy" decoding="async" />
+    <img src={api.thumbUrl(row.oshash, large && sharp === row.id ? 'l' : 't')} alt="" loading="lazy" decoding="async" draggable="false" />
   {:else}
     <span class="noimg">{row.thumb === -1 ? 'Anteprima non disponibile' : ''}</span>
   {/if}
@@ -136,7 +145,7 @@
   {:else if scrubbing && sprite}
     <span
       class="sprite"
-      style:background-image={`url("${api.thumbUrl(row.oshash, true)}")`}
+      style:background-image={`url("${api.thumbUrl(row.oshash, 's')}")`}
       style:background-position={`${(frame / (SPRITE_FRAMES - 1)) * 100}% 0`}
     ></span>
   {/if}

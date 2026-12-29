@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import * as api from '../api';
   import type { FileRow, Filters } from '../api';
-  import { ui, selection, currentFilters, setFilters, rememberRows } from '../state.svelte';
+  import { ui, selection, currentFilters, setFilters, rememberRows, clampZoom, persistUi } from '../state.svelte';
   import { openMenu } from '../actions';
   import Card from './Card.svelte';
 
@@ -76,13 +76,51 @@
     setFilters({ ...keep, ...grp.filter });
   }
 
+  // Stesso zoom della griglia, entro misure in cui una fila si legge ancora.
+  const cardW = $derived(Math.round(Math.max(110, Math.min(620, ui.zoom)) * (ui.tv ? 1.25 : 1)));
+  function wheel(e: WheelEvent) {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    ui.zoom = clampZoom(Math.max(110, Math.min(620, ui.zoom)) * Math.exp(-Math.max(-60, Math.min(60, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * 0.004));
+    persistUi();
+  }
+
+  // Selezione continua: premendo e trascinando si spuntano i video su cui si passa.
+  let paint: { add: boolean; done: Set<number>; x: number; y: number; first: number; live: boolean } | null = null;
+  let swallow = false;
+  const cardAt = (x: number, y: number) => +(document.elementFromPoint(x, y)?.closest<HTMLElement>('.card[data-id]')?.dataset.id || 0);
+  function put(id: number) {
+    if (!paint || !id || paint.done.has(id)) return;
+    paint.done.add(id);
+    paint.add ? selection.add(id) : selection.delete(id);
+  }
+  function down(e: PointerEvent) {
+    swallow = false;
+    if (!ui.selectMode || e.button !== 0) return;
+    const id = cardAt(e.clientX, e.clientY);
+    if (id) paint = { add: !selection.has(id), done: new Set(), x: e.clientX, y: e.clientY, first: id, live: false };
+  }
+  function drag(e: PointerEvent) {
+    if (!paint) return;
+    if (!paint.live) {
+      if (Math.hypot(e.clientX - paint.x, e.clientY - paint.y) < 6) return;
+      paint.live = true;
+      put(paint.first);
+    }
+    put(cardAt(e.clientX, e.clientY));
+  }
+  function up() { if (paint?.live) { swallow = true; setTimeout(() => (swallow = false), 60); } paint = null; }
+
   function click(e: MouseEvent, row: FileRow) {
+    if (swallow) { swallow = false; return; }
     if (ui.selectMode) { selection.has(row.id) ? selection.delete(row.id) : selection.add(row.id); return; }
     ui.detailId = row.id;
   }
 </script>
 
-<div class="groups">
+<svelte:window onpointermove={drag} onpointerup={up} onpointercancel={up} />
+
+<div class="groups" role="presentation" class:picking={ui.selectMode} onpointerdown={down} ondragstart={(e) => e.preventDefault()} onwheel={wheel}>
   {#if loading && !groups.length}
     <div class="l-muted msg">Raggruppo…</div>
   {:else if err}
@@ -105,14 +143,14 @@
           {#each rows[g.key] as r (r.id)}
             <Card
               row={r}
-              width={ui.tv ? 300 : 240}
+              width={cardW}
               onclick={(e) => click(e, r)}
               ondblclick={() => !ui.selectMode && onPlay(r)}
               oncontextmenu={(e) => { e.preventDefault(); openMenu(e, r.id); }}
             />
           {/each}
         {:else}
-          {#each Array.from({ length: Math.min(g.n, 6) }) as _, i (i)}<div class="ph" style:width={ui.tv ? '300px' : '240px'}></div>{/each}
+          {#each Array.from({ length: Math.min(g.n, 6) }) as _, i (i)}<div class="ph" style:width={`${cardW}px`}></div>{/each}
         {/if}
       </div>
     </section>
@@ -130,7 +168,7 @@
   .lbl { font-size: var(--l-fs3); font-weight: 600; }
   .hint, .n { font-size: var(--l-fs1); color: var(--l-text-3); }
   .all { margin-left: auto; }
-  .row { display: flex; gap: 14px; overflow-x: auto; padding: 2px 16px 8px; scroll-padding: 16px; }
+  .row { display: flex; gap: 3px; overflow-x: auto; padding: 2px 16px 8px; scroll-padding: 16px; }
   .row::-webkit-scrollbar { height: 6px; }
-  .ph { flex-shrink: 0; aspect-ratio: 16 / 9; background: var(--l-surface); border-radius: var(--l-r2); }
+  .ph { flex-shrink: 0; aspect-ratio: 16 / 9; background: var(--l-surface); border-radius: 4px; }
 </style>

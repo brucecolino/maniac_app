@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte';
   import * as api from '../api';
   import type { Destination, FileRow } from '../api';
-  import { ui, toast, selection, refreshFacets, reload, setJob } from '../state.svelte';
+  import { ui, toast } from '../state.svelte';
+  import { moveOps } from '../actions';
   import { focusFirst } from '../nav';
 
   let { ids }: { ids: number[] } = $props();
@@ -56,30 +57,9 @@
   async function run() {
     if (!todo.length || busy) return;
     busy = true;
-    setJob('move', { label: 'Spostamento', text: `${todo.length} file`, finished: false, error: undefined });
     try {
-      const r = await api.bridge().move(todo.map(o => ({ from: o.from, to: o.to })));
-      setJob('move', { text: `${r.moved} spostati${r.failed ? ` · ${r.failed} non riusciti` : ''}`, finished: true, error: r.ok ? undefined : r.error });
-      ui.dialog = null;
-      selection.clear();
-      await refreshFacets();
-      reload(true);
-      if (r.moved) {
-        const snap = r.snapshot || undefined;
-        toast(`${r.moved} video spostati in ${chosen?.name}`, {
-          label: 'Annulla',
-          run: async () => {
-            const u = await api.bridge().undoMove(snap);
-            toast(u.ok ? `Rimessi a posto ${u.restored ?? 0} video` : 'Non riesco ad annullare: ' + (u.error || ''));
-            await refreshFacets();
-            reload(true);
-          },
-        }, 30000);
-      } else if (r.failed) {
-        toast('Nessun file spostato: forse esistono già nella destinazione.');
-      }
-    } catch (e) {
-      setJob('move', { error: (e as Error).message, finished: true });
+      if (await moveOps(todo.map(o => ({ from: o.from, to: o.to })), chosen!.name)) ui.dialog = null;
+      else toast('Nessun file spostato: forse esistono già nella destinazione, o sono aperti in un player.');
     } finally { busy = false; }
   }
 </script>

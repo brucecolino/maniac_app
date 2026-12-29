@@ -2,7 +2,7 @@
   import * as api from '../api';
   import type { FaceGroup, FacePending, FaceTwin, FileRow, Person } from '../api';
   import { ui, refreshFacets, toast } from '../state.svelte';
-  import { askFaces, askWho, ignoreFaces, nameFaces, rejectFaces, runFaces } from '../actions';
+  import { askAnalyze, askWho, ignoreFaces, nameFaces, rejectFaces, runFaces } from '../actions';
 
   let { onPlay }: { onPlay: (row: FileRow, playerId?: number, at?: number) => void } = $props();
 
@@ -65,7 +65,7 @@
     <span class="spacer"></span>
     <span class="l-muted small">{n(counts.analyzed)} video analizzati</span>
     {#if counts.analyzed}<button class="l-btn ghost" data-nav title="Confronta di nuovo tutti i volti già trovati con i nomi che hai dato: nessun video viene riletto" onclick={() => runFaces({ mode: 'match' })}>Cerca i nomi negli altri video</button>{/if}
-    <button class="l-btn" data-nav onclick={() => askFaces([], {})}>Analizza i performer…</button>
+    <button class="l-btn" data-nav onclick={() => askAnalyze([], {})}>Analizza…</button>
   </div>
 
   <div class="scroll">

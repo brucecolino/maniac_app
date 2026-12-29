@@ -2,9 +2,9 @@
   import { onMount, tick } from 'svelte';
   import * as api from './api';
   import type { FileRow } from './api';
-  import { ui, selection, reload, refreshFacets, persistUi, setSort, setJob, patchRow, toast, reloadSoon, findRow, selectAll, type GroupBy } from './state.svelte';
+  import { ui, selection, reload, refreshFacets, persistUi, setSort, setJob, patchRow, toast, reloadSoon, findRow, selectAll, ZOOM_MIN, ZOOM_MAX, type GroupBy } from './state.svelte';
   import { move, focusFirst, activeLayer, startGamepad, pressShortcut, type PadButton } from './nav';
-  import { openMenu, askMove, askTrash, askRename, askConvert, askFaces, sendToPlayer, setFavorite } from './actions';
+  import { openMenu, askMove, askTrash, askRename, askConvert, askAnalyze, askOrganize, undoMove, sendToPlayer, setFavorite } from './actions';
   import { chips } from './filters';
   import Sidebar from './components/Sidebar.svelte';
   import Grid from './components/Grid.svelte';
@@ -21,16 +21,27 @@
   import Help from './components/Help.svelte';
   import PerformerHeader from './components/PerformerHeader.svelte';
   import PerformerWall from './components/PerformerWall.svelte';
-  import FacesDialog from './components/FacesDialog.svelte';
+  import AnalyzeDialog from './components/AnalyzeDialog.svelte';
+  import OrganizeDialog from './components/OrganizeDialog.svelte';
+  import AutoDialog from './components/AutoDialog.svelte';
   import FacesView from './components/FacesView.svelte';
   import WhoDialog from './components/WhoDialog.svelte';
 
   let root = $state<HTMLElement | null>(null);
   let search = $state<HTMLInputElement | null>(null);
-  let grid = $state<{ focusIndex: (i: number) => void; page: (dir: 1 | -1) => void; focusedIndex: () => number } | null>(null);
+  let grid = $state<{ focusIndex: (i: number) => void; page: (dir: 1 | -1) => void; focusedIndex: () => number; zoomTo: (z: number) => void; zoomStep: (dir: 1 | -1) => void } | null>(null);
   // Dopo "riproduci" dalla Libreria il controller guida il player (con le sue scorciatoie).
   let padDrivesPlayer = $state(false);
   let playerMenu = $state(false);
+  let toolsMenu = $state(false);
+  const TOOLS: ['elements' | 'wizard' | 'autotag' | 'liborg' | 'classic', string, string][] = [
+    ['elements', 'Elementi riconosciuti', 'Persone, luoghi, oggetti e collegamenti'],
+    ['wizard', 'Analizza una cartella…', 'Volti, luoghi, oggetti e animali, anche nelle foto'],
+    ['autotag', 'Tag automatici…', 'Etichette da nomi e contenuti'],
+    ['liborg', 'Organizer passo passo…', 'Performer e tipologia, con ogni opzione'],
+    ['classic', 'Organizer classico…', 'Foto, musica e altri file; istantanee per annullare'],
+  ];
+  function tool(t: (typeof TOOLS)[number][0]) { toolsMenu = false; ui.open = false; api.openTool(t); }
   // Elenco delle cartelle nelle finestre strette: chiuso, si apre sopra i video.
   let sideOpen = $state(false);
   const narrow = () => window.matchMedia('(max-width: 760px)').matches;
@@ -113,6 +124,8 @@
 
   function back(): boolean {
     if (ui.menu) { ui.menu = null; return true; }
+    if (ui.folderMenu) { ui.folderMenu = null; return true; }
+    if (toolsMenu) { toolsMenu = false; return true; }
     if (playerMenu) { playerMenu = false; return true; }
     if (ui.dialog) { ui.dialog = null; return true; }
     if (sideOpen) { sideOpen = false; return true; }
@@ -172,7 +185,7 @@
     // La Libreria copre il player: le scorciatoie del player non devono partire.
     e.stopImmediatePropagation();
     const t = e.target as HTMLElement;
-    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    const typing = t && ((t.tagName === 'INPUT' && !/^(checkbox|range)$/.test((t as HTMLInputElement).type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
     if (e.key === 'Escape') { e.preventDefault(); if (typing && t === search && ui.q) { ui.q = ''; reload(); } else back(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); search?.focus(); search?.select(); return; }
     if (typing) {
@@ -180,6 +193,7 @@
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); ui.selectMode = true; selectAll(); return; }
+    if (canZoom && (e.key === '+' || e.key === '=' || e.key === '-')) { e.preventDefault(); zoomStep(e.key === '-' ? -1 : 1); return; }
     if (e.key === '/') { e.preventDefault(); search?.focus(); return; }
     if (e.key === '?') { ui.dialog = { kind: 'help' }; return; }
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); menuAtFocus(); return; }
@@ -221,7 +235,18 @@
     return o;
   }
   function setGroup(g: GroupBy) { ui.groupBy = g; persistUi(); }
-  function cycleSize() { ui.size = ui.size === 's' ? 'm' : ui.size === 'm' ? 'l' : 's'; persistUi(); }
+  // Il cursore va per rapporti, non per pixel: ogni tratto cambia le anteprime della stessa proporzione.
+  const zoomPos = $derived(Math.round((Math.log(ui.zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN)) * 100));
+  const canZoom = $derived(ui.view === 'grid' || ui.view === 'performers');
+  function setZoom(z: number) {
+    if (grid && ui.view === 'grid') { grid.zoomTo(z); return; }
+    ui.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z)));
+    persistUi();
+  }
+  function zoomStep(dir: 1 | -1) {
+    if (grid && ui.view === 'grid') grid.zoomStep(dir);
+    else setZoom(ui.zoom * (dir > 0 ? 1.25 : 0.8));
+  }
 
   onMount(() => {
     const b = api.bridge();
@@ -248,9 +273,24 @@
         const j = ui.jobs.convert;
         if (j && !j.finished) setJob('convert', { text: `${(j.text || '').replace(/ · \d+%.*$/, '')} · ${data.pct}% (${data.enc})` });
       } else if (event === 'facesJob') {
-        if (!data.finished) setJob('faces', { ...facesText(data), finished: false, error: undefined });
+        if (!data.finished) setJob('faces', { label: ui.jobs.faces?.label || 'Performer nei video', ...facesText(data), finished: false, error: undefined });
         // Se la pagina è stata ricaricata a lavoro in corso nessuno aspetta la fine: la riga si chiude da qui.
         else if (ui.jobs.faces && !ui.jobs.faces.finished) setJob('faces', { text: data.stopped ? 'Fermata' : 'Finita', error: data.error || undefined, finished: true });
+      } else if (event === 'identifyJob') {
+        // La finestra "Riorganizza" mostra da sé l'avanzamento.
+        if (ui.dialog?.kind === 'organize' && !data.auto) return;
+        const label = data.auto ? 'Video nuovi' : 'Scena e categoria';
+        if (!data.finished) setJob('identify', { label, text: `${data.text || ''}${data.name ? ' · ' + api.cleanName(data.name) : ''}`, done: data.done, total: data.total, finished: false, error: undefined });
+        else if (ui.jobs.identify && !ui.jobs.identify.finished) setJob('identify', { text: data.stopped ? 'Fermata' : 'Fatto', error: data.error || undefined, finished: true });
+      } else if (event === 'auto') {
+        if (!data.finished) return;
+        if (data.error) { if (data.error !== 'fermata') toast('Analisi continua: ' + data.error + '. Riprovo più tardi.'); return; }
+        const bits = [data.count === 1 ? '1 video nuovo' : `${data.count} video nuovi`];
+        if (data.known) bits.push(`${data.known} riconosciuti`);
+        if (data.moved) bits.push(`${data.moved} messi a posto`);
+        if (data.toConfirm) bits.push(`${data.toConfirm} da confermare`);
+        const snap = data.snapshot;
+        toast(bits.join(' · '), data.toConfirm || !snap ? { label: 'Dettagli', run: () => (ui.dialog = { kind: 'auto' }) } : { label: 'Annulla', run: () => undoMove(snap) }, 20000);
       } else if (event === 'faces') {
         if (ui.detailId === data.id) ui.facesRev++;
       } else if (event === 'changed') {
@@ -264,7 +304,8 @@
       }
     });
     const offMove = b.onMove((m) => {
-      if (m.type === 'progress') setJob('move', { label: ui.jobs.move?.label || 'Spostamento', done: m.current, total: m.total, text: m.file, finished: false });
+      if (m.type === 'done' && ui.jobs.move && !ui.jobs.move.finished) setJob('move', { text: `${m.moved ?? m.restored ?? 0} file`, finished: true, error: undefined });
+      else if (m.type === 'progress') setJob('move', { label: ui.jobs.move?.label || 'Spostamento', done: m.current, total: m.total, text: m.file, finished: false });
     });
     const offPad = startGamepad(onPad, () => ui.open || padDrivesPlayer);
     window.addEventListener('keydown', onKey, true);
@@ -323,9 +364,26 @@
         <button data-nav class:on={ui.view === 'performers'} onclick={() => setView('performers')}>Performer</button>
         <button data-nav class:on={ui.view === 'faces'} onclick={() => setView('faces')}>Volti</button>
       </div>
-      {#if ui.view === 'grid' && ui.groupBy === 'none'}<button class="l-btn ghost" data-nav onclick={cycleSize} title="Dimensione delle card">{ui.size === 's' ? 'Piccole' : ui.size === 'm' ? 'Medie' : 'Grandi'}</button>{/if}
-      <button class="l-btn ghost" class:on={ui.tv} data-nav onclick={toggleTv} title="Modalità TV: caratteri grandi, comandi da controller">TV</button>
-      <button class="l-btn ghost icon" data-nav onclick={() => (ui.dialog = { kind: 'help' })} title="Comandi">?</button>
+      {#if canZoom}
+        <div class="zoom" title="Dimensione delle anteprime (Ctrl + rotella, o due dita sul touchpad)">
+          <button data-nav aria-label="Anteprime più piccole" onclick={() => zoomStep(-1)}>−</button>
+          <input type="range" min="0" max="100" value={zoomPos} aria-label="Dimensione delle anteprime"
+            oninput={(ev) => setZoom(ZOOM_MIN * Math.pow(ZOOM_MAX / ZOOM_MIN, +(ev.currentTarget as HTMLInputElement).value / 100))} />
+          <button data-nav aria-label="Anteprime più grandi" onclick={() => zoomStep(1)}>+</button>
+        </div>
+      {/if}
+      <span class="pm">
+        <button class="l-btn ghost" data-nav aria-expanded={toolsMenu} onclick={() => (toolsMenu = !toolsMenu)}>Strumenti ▾</button>
+        {#if toolsMenu}
+          <button class="tools-veil" aria-label="Chiudi il menu" onclick={() => (toolsMenu = false)}></button>
+          <span class="pm-list tools" data-nav-layer>
+            <button data-nav onclick={() => { toolsMenu = false; ui.dialog = { kind: 'auto' }; }}><b>Analisi continua…</b><small>Video nuovi riconosciuti e messi a posto da soli</small></button>
+            {#each TOOLS as [k, label, sub] (k)}<button data-nav onclick={() => tool(k)}><b>{label}</b><small>{sub}</small></button>{/each}
+            <button data-nav onclick={() => { toolsMenu = false; toggleTv(); }}><b>{ui.tv ? '✓ ' : ''}Modalità TV</b><small>Caratteri grandi, comandi da controller</small></button>
+            <button data-nav onclick={() => { toolsMenu = false; ui.dialog = { kind: 'help' }; }}><b>Comandi</b><small>Tastiera, mouse e controller</small></button>
+          </span>
+        {/if}
+      </span>
       <button class="l-btn ghost icon close lead" data-nav onclick={close} title="Chiudi la Libreria (Esc)">✕</button>
     </header>
 
@@ -354,9 +412,8 @@
             {#if ui.selectMode}
               <span class="sel">{selection.size} selezionati</span>
               <button class="l-btn ghost" data-nav onclick={selectAll}>Tutti</button>
-              {#if selection.size}
                 <span class="pm">
-                  <button class="l-btn" data-nav onclick={() => (playerMenu = !playerMenu)}>Invia al player ▾</button>
+                  <button class="l-btn" data-nav disabled={!selection.size} onclick={() => (playerMenu = !playerMenu)}>Invia al player ▾</button>
                   {#if playerMenu}
                     <span class="pm-list" data-nav-layer>
                       {#each [0, 1, 2, 3] as p (p)}
@@ -365,17 +422,18 @@
                     </span>
                   {/if}
                 </span>
-                <button class="l-btn" data-nav onclick={() => askFaces([...selection])}>Analizza i performer…</button>
-                <button class="l-btn" data-nav onclick={() => askMove([...selection])}>Sposta…</button>
-                <button class="l-btn" data-nav onclick={() => askRename([...selection])}>Rinomina…</button>
-                <button class="l-btn" data-nav onclick={() => askConvert([...selection])}>Converti…</button>
-                <button class="l-btn" data-nav onclick={() => setFavorite([...selection], true).then(() => toast('Aggiunti ai preferiti'))}>Preferiti</button>
-                <button class="l-btn bad" data-nav onclick={() => askTrash([...selection])}>Elimina…</button>
-                <button class="l-btn ghost" data-nav onclick={() => selection.clear()}>Deseleziona</button>
-              {/if}
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => askAnalyze([...selection])}>Analizza…</button>
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => askOrganize([...selection])} title="Trova la cartella giusta per questi video">Riorganizza…</button>
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => askMove([...selection])}>Sposta…</button>
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => askRename([...selection])}>Rinomina…</button>
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => askConvert([...selection])}>Converti…</button>
+                <button class="l-btn" data-nav disabled={!selection.size} onclick={() => setFavorite([...selection], true).then(() => toast('Aggiunti ai preferiti'))}>Preferiti</button>
+                <button class="l-btn bad" data-nav disabled={!selection.size} onclick={() => askTrash([...selection])}>Elimina…</button>
+                <button class="l-btn ghost" data-nav disabled={!selection.size} onclick={() => selection.clear()}>Deseleziona</button>
               <button class="l-btn primary" data-nav onclick={exitSelect}>Fine</button>
             {:else}
-              <button class="l-btn ghost" data-nav onclick={() => askFaces([])} disabled={!ui.total} title="Cerca i performer in tutti i video che vedi">Analizza i performer…</button>
+              <button class="l-btn ghost" data-nav onclick={() => askAnalyze([])} disabled={!ui.total} title="Scena, categoria e performer di tutti i video che vedi">Analizza…</button>
+              <button class="l-btn ghost" data-nav onclick={() => askOrganize([])} disabled={!ui.total} title="Porta i video da smistare che vedi nelle cartelle giuste">Riorganizza…</button>
               <button class="l-btn ghost" data-nav onclick={() => askRename([], 'view')} disabled={!ui.total} title="Rinomina tutti i video che vedi, una cartella o tutta la Libreria">Rinomina…</button>
               <button class="l-btn" data-nav onclick={toggleSelect} disabled={!ui.total} title="Modalità selezione: il clic spunta i video">Seleziona</button>
             {/if}
@@ -402,6 +460,7 @@
             {#if j.total}<span class="job-bar"><i style:width={`${Math.min(100, ((j.done || 0) / j.total) * 100)}%`}></i></span>{/if}
             <span class="job-text">{j.error || j.text || ''}{#if j.total && !j.finished} · {j.done || 0}/{j.total}{/if}</span>
             {#if j.id === 'convert' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().convertCancel()}>Ferma</button>{/if}
+            {#if j.id === 'identify' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().identifyCancel()}>Ferma</button>{/if}
             {#if j.id === 'faces' && !j.finished}<button class="l-btn ghost" data-nav onclick={() => api.bridge().facesCancel()}>Ferma</button>{/if}
           </div>
         {/each}
@@ -413,7 +472,9 @@
     {#if ui.dialog?.kind === 'trash'}<TrashDialog ids={ui.dialog.ids} />{/if}
     {#if ui.dialog?.kind === 'rename'}<RenameDialog ids={ui.dialog.ids} scope={ui.dialog.scope} sourceId={ui.dialog.sourceId ?? null} folder={ui.dialog.folder || ''} />{/if}
     {#if ui.dialog?.kind === 'convert'}<ConvertDialog ids={ui.dialog.ids} />{/if}
-    {#if ui.dialog?.kind === 'faces'}<FacesDialog ids={ui.dialog.ids} filters={ui.dialog.filters} />{/if}
+    {#if ui.dialog?.kind === 'analyze'}<AnalyzeDialog ids={ui.dialog.ids} filters={ui.dialog.filters} />{/if}
+    {#if ui.dialog?.kind === 'organize'}<OrganizeDialog ids={ui.dialog.ids} filters={ui.dialog.filters} title={ui.dialog.title} />{/if}
+    {#if ui.dialog?.kind === 'auto'}<AutoDialog />{/if}
     {#if ui.dialog?.kind === 'who'}<WhoDialog faceIds={ui.dialog.faceIds} imgs={ui.dialog.imgs} candidates={ui.dialog.candidates} />{/if}
     {#if ui.dialog?.kind === 'roles'}<RolesDialog sourceId={ui.dialog.sourceId} onSaved={(id) => scan(id)} />{/if}
     {#if ui.dialog?.kind === 'osk'}<Osk />{/if}
@@ -434,7 +495,7 @@
 <style>
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--l-bg); }
   .search {
-    flex: 1 1 220px;
+    flex: 1 1 110px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -451,6 +512,10 @@
   .seg { display: flex; background: var(--l-surface); border-radius: var(--l-r1); padding: 2px; }
   .seg button { padding: 5px 10px; color: var(--l-text-2); }
   .seg button.on { background: var(--l-raise); color: var(--l-text); }
+  .zoom { display: flex; align-items: center; gap: 2px; background: var(--l-surface); border-radius: var(--l-r1); padding: 2px; }
+  .zoom button { width: 26px; height: 27px; color: var(--l-text-2); font-size: var(--l-fs3); line-height: 1; }
+  .zoom button:hover { background: var(--l-raise); color: var(--l-text); }
+  .zoom input { width: 84px; padding: 0; border: 0; background: transparent; accent-color: var(--l-accent); cursor: pointer; }
   .icon { width: 32px; justify-content: center; padding: 6px 0; }
   .on { color: var(--l-accent) !important; }
   .hot { color: var(--l-accent); }
@@ -475,12 +540,17 @@
   .bar { display: flex; align-items: center; gap: 6px; padding: 4px 16px 10px; flex-wrap: wrap; min-height: 42px; }
   .count { font-weight: 600; margin-right: 6px; }
   .spacer { flex: 1; }
-  .sel { color: var(--l-text-2); margin-right: 4px; }
+  .sel { color: var(--l-text-2); margin-right: 4px; min-width: 122px; font-variant-numeric: tabular-nums; }
   .bad { color: var(--l-bad); }
   .pm { position: relative; }
   .pm-list { position: absolute; top: 110%; left: 0; z-index: 15; display: flex; flex-direction: column; background: var(--l-raise); box-shadow: var(--l-shadow); border-radius: var(--l-r1); padding: 4px; min-width: 130px; }
   .pm-list button { text-align: left; padding: 6px 10px; }
   .pm-list button:hover { background: var(--l-hover); }
+  .tools { right: 0; left: auto; min-width: 270px; }
+  .tools button { display: flex; flex-direction: column; gap: 1px; }
+  .tools b { font-weight: 500; }
+  .tools small { color: var(--l-text-3); font-size: var(--l-fs1); }
+  .tools-veil { position: fixed; inset: 0; z-index: 14; border: 0; cursor: default !important; }
   .err { margin: 0 16px 8px; color: var(--l-bad); font-size: var(--l-fs1); }
   .empty { margin: auto; max-width: 460px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
   .empty-title { font-size: var(--l-fs4); font-weight: 600; }

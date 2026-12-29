@@ -2,7 +2,7 @@
   import * as api from '../api';
   import type { Filters, FolderNode, HiddenFolder } from '../api';
   import { ui, setFilters, refreshFacets, toast } from '../state.svelte';
-  import { askRename, askFaces } from '../actions';
+  import FolderMenu from './FolderMenu.svelte';
 
   let { onAddFolder, onScan }: { onAddFolder: () => void; onScan: (id?: number) => void } = $props();
 
@@ -15,7 +15,6 @@
 
   let open = $state<Record<string, boolean>>({ sources: true, categories: true, performers: true, tags: false, studios: false });
   let perfLimit = $state(25);
-  let menuFor = $state<number | null>(null);
   let folders = $state<FolderNode[]>([]);
   let expanded = $state<Record<string, boolean>>({});
   let showHiddenList = $state(false);
@@ -44,8 +43,15 @@
     api.call('folderList', {}).then((r: FolderNode[]) => { folders = r || []; }).catch(() => {});
   });
 
+  function folderMenu(ev: MouseEvent, sourceId: number, folder: string, path: string) {
+    ev.preventDefault();
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    // Dal pulsante (o dalla tastiera) il menu si apre accanto, col clic destro sotto il puntatore.
+    const at = ev.type === 'contextmenu' && ev.clientX ? { x: ev.clientX, y: ev.clientY } : { x: r.left, y: r.bottom + 2 };
+    ui.folderMenu = { ...at, sourceId, folder, path };
+  }
+
   async function setHidden(sourceId: number, folder: string, hidden: boolean) {
-    menuFor = null;
     await api.call('setHidden', { sourceId, folder, hidden });
     await refreshFacets();
     const name = (ui.facets?.sources.find(s => s.id === sourceId)?.name || '') + (folder ? ' › ' + folder.split(SEP).join(' › ') : '');
@@ -77,7 +83,6 @@
   }
 
   async function removeSource(id: number) {
-    menuFor = null;
     const s = ui.facets?.sources.find(x => x.id === id);
     if (!s || !confirm(`Togliere "${s.name}" dalla Libreria?\n\nI file restano dove sono: tolgo solo il catalogo.`)) return;
     await api.call('sources.remove', { id });
@@ -99,7 +104,7 @@
     {@const sub = kids.get(k) || []}
     <div class="row" style:padding-left={`${depth * 14}px`}>
       <button class="tog" class:none={!sub.length} data-nav={sub.length ? '' : undefined} tabindex={sub.length ? 0 : -1} aria-label={expanded[k] ? 'Chiudi' : 'Apri le sottocartelle'} onclick={() => (expanded[k] = !expanded[k])}>{sub.length ? (expanded[k] ? '▾' : '▸') : ''}</button>
-      <button class="item" class:active={isActive({ sourceId, folder: fd.folder })} data-nav onclick={() => pick({ sourceId, folder: fd.folder })} title={fd.path}>
+      <button class="item" class:active={isActive({ sourceId, folder: fd.folder })} data-nav onclick={() => pick({ sourceId, folder: fd.folder })} oncontextmenu={(ev) => folderMenu(ev, sourceId, fd.folder, fd.path)} title={fd.path}>
         <span class="name">{leaf(fd.folder)}</span><span class="n">{fd.nv.toLocaleString('it-IT')}</span>
       </button>
       <button class="hide" data-nav title="Nascondi questa cartella dalla Libreria" aria-label={`Nascondi ${leaf(fd.folder)}`} onclick={() => setHidden(sourceId, fd.folder, true)}>{@render eye()}</button>
@@ -110,17 +115,6 @@
 
 <nav class="side" aria-label="Sezioni della Libreria">
   <div class="group">
-    {#each COLLECTIONS as [key, label] (key)}
-      {#if key === 'all' || (c[key] || 0) > 0}
-        {@const test = key === 'all' ? {} : { collection: key }}
-        <button class="item" class:active={isActive(test)} data-nav onclick={() => pick(test)}>
-          <span class="name">{label}</span><span class="n">{(key === 'all' ? c.all : c[key])?.toLocaleString('it-IT')}</span>
-        </button>
-      {/if}
-    {/each}
-  </div>
-
-  <div class="group">
     <button class="head" data-nav onclick={() => (open.sources = !open.sources)}><span>Cartelle</span><span class="chev">{open.sources ? '−' : '+'}</span></button>
     {#if open.sources}
       {#each (ui.facets?.sources || []).filter(s => !hiddenSources.has(s.id)) as s (s.id)}
@@ -128,22 +122,11 @@
         {@const sub = kids.get(k) || []}
         <div class="row">
           <button class="tog" class:none={!sub.length} data-nav={sub.length ? '' : undefined} tabindex={sub.length ? 0 : -1} aria-label={expanded[k] ? 'Chiudi' : 'Apri le sottocartelle'} onclick={() => (expanded[k] = !expanded[k])}>{sub.length ? (expanded[k] ? '▾' : '▸') : ''}</button>
-          <button class="item" class:active={isActive({ sourceId: s.id })} data-nav onclick={() => pick({ sourceId: s.id })} title={s.path}>
-            <span class="name">{s.name}</span><span class="n">{(s.visible ?? s.files).toLocaleString('it-IT')}</span>
+          <button class="item" class:active={isActive({ sourceId: s.id })} data-nav onclick={() => pick({ sourceId: s.id })} oncontextmenu={(ev) => folderMenu(ev, s.id, '', s.path)} title={s.path}>
+            <span class="name">{s.name}{#if s.auto?.on}<i class="live" title="Analisi continua attiva"></i>{/if}</span><span class="n">{(s.visible ?? s.files).toLocaleString('it-IT')}</span>
           </button>
-          <button class="more" data-nav title="Opzioni cartella" onclick={() => (menuFor = menuFor === s.id ? null : s.id)}>⋯</button>
+          <button class="more" data-nav title="Opzioni cartella" aria-label={`Opzioni di ${s.name}`} onclick={(ev) => folderMenu(ev, s.id, '', s.path)}>⋯</button>
         </div>
-        {#if menuFor === s.id}
-          <div class="menu" data-nav-layer>
-            <button data-nav onclick={() => { menuFor = null; onScan(s.id); }}>Riscansiona</button>
-            <button data-nav onclick={() => { menuFor = null; ui.dialog = { kind: 'roles', sourceId: s.id }; }}>Come leggo le sottocartelle…</button>
-            <button data-nav onclick={() => { menuFor = null; api.bridge().reveal(s.path); }}>Apri in Esplora risorse</button>
-            <button data-nav onclick={() => { menuFor = null; askFaces([], { sourceId: s.id }); }}>Analizza i performer…</button>
-            <button data-nav onclick={() => { menuFor = null; askRename([], 'folder', { sourceId: s.id }); }}>Rinomina i file…</button>
-            <button data-nav onclick={() => setHidden(s.id, '', true)}>Nascondi (resta nel catalogo)</button>
-            <button data-nav class="bad" onclick={() => removeSource(s.id)}>Togli dalla Libreria</button>
-          </div>
-        {/if}
         {#if expanded[k]}{@render tree(s.id, '', 1)}{/if}
       {/each}
       {#if hiddenList.length}
@@ -163,8 +146,21 @@
         {/if}
       {/if}
       <button class="item add" data-nav onclick={onAddFolder}>+ Aggiungi cartella</button>
-      {#if (ui.facets?.sources.length || 0) > 0}<button class="item add" data-nav onclick={() => onScan()}>Riscansiona tutto</button>{/if}
+      {#if (ui.facets?.sources.length || 0) > 0}<button class="item add" data-nav onclick={() => onScan()}>Riscansiona tutto</button>
+        <button class="item add" data-nav onclick={() => (ui.dialog = { kind: 'auto' })}><span class="name">Analisi continua</span><span class="n">{ui.facets?.sources.some(s => s.auto?.on) ? 'attiva' : 'spenta'}</span></button>
+      {/if}
     {/if}
+  </div>
+
+  <div class="group">
+    {#each COLLECTIONS as [key, label] (key)}
+      {#if key === 'all' || (c[key] || 0) > 0}
+        {@const test = key === 'all' ? {} : { collection: key }}
+        <button class="item" class:active={isActive(test)} data-nav onclick={() => pick(test)}>
+          <span class="name">{label}</span><span class="n">{(key === 'all' ? c.all : c[key])?.toLocaleString('it-IT')}</span>
+        </button>
+      {/if}
+    {/each}
   </div>
 
   {#if ui.facets?.categories.length}
@@ -224,6 +220,7 @@
     </div>
   {/if}
 </nav>
+{#if ui.folderMenu}<FolderMenu onScan={(id) => onScan(id)} onHide={(s, folder) => setHidden(s, folder, true)} onRemove={removeSource} />{/if}
 
 <style>
   .side {
@@ -274,17 +271,6 @@
   .show { flex-shrink: 0; padding: 3px 8px; font-size: var(--l-fs1); color: var(--l-text-2); border-radius: var(--l-r1); }
   .show:hover { background: var(--l-surface); color: var(--l-text); }
   .more:hover { background: var(--l-surface); color: var(--l-text); }
-  .menu {
-    display: flex;
-    flex-direction: column;
-    background: var(--l-raise);
-    box-shadow: var(--l-shadow);
-    border-radius: var(--l-r1);
-    padding: 4px;
-    margin: 2px 0 6px 12px;
-  }
-  .menu button { text-align: left; padding: 6px 10px; }
-  .menu button:hover { background: var(--l-hover); }
-  .bad { color: var(--l-bad); }
+  .live { width: 6px; height: 6px; border-radius: 50%; background: var(--l-ok); flex-shrink: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 </style>

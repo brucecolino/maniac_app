@@ -5,6 +5,33 @@ scheda **Info → Controlla aggiornamenti**.
 
 ## 2.1.0 — non ancora pubblicata
 
+### Libreria: analizza, riorganizza, analisi continua
+- **Analisi continua**: quando in una cartella della Libreria arriva un video nuovo,
+  Maniac aspetta che il file sia completo (anche per i torrent), riconosce scena,
+  performer e categoria e lo porta dalla cartella da smistare a quella giusta. Di
+  base sposta solo i riconoscimenti sicuri; si regola o si spegne cartella per
+  cartella. Il registro delle attività dice cosa ha fatto e perché, con Annulla.
+  I video che c'erano già non vengono toccati.
+- **Analizza** i video scelti, una cartella o tutto quello che vedi: scena,
+  categoria e performer dai volti in un solo passaggio.
+- **Riorganizza nelle cartelle**: dal pulsante o col tasto destro su un video o su
+  una cartella. Prima mostra dove andrebbe ogni video e perché, poi sposta solo
+  quello che confermi; si annulla con un clic.
+- **Anteprime con zoom continuo**, da una sola a tutta larghezza fino al mosaico:
+  Ctrl+rotella, pizzico sul touchpad, + e −, o il cursore in alto. Il video sotto
+  il puntatore resta al suo posto; lo spazio tra le anteprime è sempre di 3 pixel.
+- **Selezione trascinando**: in modalità Seleziona si passa sopra ai video, come
+  sull'iPhone; arrivati al bordo la griglia scorre da sola.
+- Le **Cartelle** sono la prima cosa nella barra laterale, poi filtri e raccolte.
+- Libreria è la terza voce in alto. Le schede Analizza e Organizer non ci sono più:
+  tutte le loro funzioni sono nel menu **Strumenti** della Libreria.
+
+### Correzioni
+- La scheda laterale non si stringe più fino a tagliare i pulsanti; nelle finestre
+  strette i comandi di Analizza e del Downloader vanno a capo.
+- Downloader: si legge di nuovo il testo del pulsante rosso che manda i file nel
+  Cestino.
+
 ### Performer riconosciuti dai video
 - Dalla Libreria si possono **analizzare i performer nei video**: uno, quelli
   scelti, una cartella o tutti. Maniac legge i volti e li confronta con le foto

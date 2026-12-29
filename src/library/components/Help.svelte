@@ -14,9 +14,11 @@
           <dt>Clic destro · Menu · Maiusc+F10</dt><dd>Menu del video: player 1–4, cartella, sposta, elimina</dd>
           <dt>Seleziona</dt><dd>Modalità selezione: il clic spunta i video</dd>
           <dt>Spazio</dt><dd>Spunta il video (entra in modalità selezione)</dd>
+          <dt>Trascina</dt><dd>In modalità selezione spunta tutti i video su cui passi</dd>
           <dt>Maiusc+clic</dt><dd>Spunta un intervallo</dd>
           <dt>Ctrl+A</dt><dd>Seleziona tutti i risultati</dd>
           <dt>Canc</dt><dd>Elimina (chiede conferma, va nel Cestino)</dd>
+          <dt>Ctrl+rotella · + −</dt><dd>Anteprime più grandi o più piccole, fino al mosaico</dd>
           <dt>Ctrl+F · /</dt><dd>Cerca</dd>
           <dt>Pag↑ Pag↓</dt><dd>Pagina precedente / successiva</dd>
           <dt>Esc</dt><dd>Indietro, poi chiude la Libreria</dd>

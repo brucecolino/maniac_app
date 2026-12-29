@@ -3349,6 +3349,7 @@ app.whenReady().then(() => {
     snapshotsDir: _snapshotsDir,
     writeJsonTemp: _writeJsonTemp,
     extraInstance: _instance.n > 1,
+    readConfig: () => JSON.parse(fs.readFileSync(configFile, 'utf8')),
   });
 });
 

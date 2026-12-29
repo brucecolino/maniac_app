@@ -160,6 +160,22 @@ def test_library(tmp):
     check('tipologia\\performer: GANGBANG\\Veronica Leal',
           (by.get(a) or {}).get('destRel') == os.path.join('GANGBANG', 'Veronica Leal'), by.get(a))
 
+    # come dalla Libreria: solo i video scelti, con i volti del catalogo e i rifiuti dell'utente
+    face = {'name': 'Anna De Ville', 'conf': 'probable'}
+    pick = dict(base, layout='current', scope='all', catalog=True, files=[a, d])
+    done = run_analyze(tmp, dict(pick, people={d: [face]}))
+    by = {it['path']: it for it in (done or {}).get('items', [])}
+    check('video scelti: solo quelli', set(by) == {a, d}, sorted(by))
+    check('volto dal catalogo: cartella del performer, ma solo probabile',
+          (by.get(d) or {}).get('destRel') == os.path.join('BEST PORNSTAR', 'Anna De Ville')
+          and by[d].get('conf') == 'probable', by.get(d))
+    done = run_analyze(tmp, dict(pick, people={d: [face]}, rejected={
+        d: [{'name': 'Anna De Ville'}], a: [{'name': 'Veronica Leal'}]}))
+    by = {it['path']: it for it in (done or {}).get('items', [])}
+    check('rifiuti: chi l\'utente ha escluso non torna',
+          (by.get(d) or {'dest': 1}).get('dest') is None
+          and 'Veronica Leal' not in ((by.get(a) or {}).get('destRel') or ''), by)
+
     done = run_analyze(tmp, dict(base, layout='tags_only'))
     check('solo tag: nessuno spostamento', done is not None and all(not it['dest'] for it in done['items']))
 

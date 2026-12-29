@@ -1,7 +1,7 @@
 // Azioni su uno o più video, usate dal menu, dalla barra di selezione e dalla scheda.
 import * as api from './api';
 import type { FileRow, Filters, Person } from './api';
-import { ui, selection, findRow, toast, refreshFacets, reload, reloadSoon, setJob } from './state.svelte';
+import { ui, selection, currentFilters, findRow, toast, refreshFacets, reload, reloadSoon, setJob } from './state.svelte';
 
 export async function rowsFor(ids: number[]): Promise<FileRow[]> {
   const known = ids.map(id => findRow(id));
@@ -41,6 +41,28 @@ export function askMove(ids: number[]) {
   if (ids.length) ui.dialog = { kind: 'move', ids };
 }
 
+// Sposta e propone subito di annullare. Vero se almeno un file si è mosso.
+export async function moveOps(ops: { from: string; to: string }[], where: string): Promise<boolean> {
+  setJob('move', { label: 'Spostamento', text: `${ops.length} file`, finished: false, error: undefined });
+  try {
+    const r = await api.bridge().move(JSON.parse(JSON.stringify(ops)));
+    setJob('move', { text: `${r.moved} spostati${r.failed ? ` · ${r.failed} non riusciti` : ''}`, finished: true, error: r.ok ? undefined : r.error });
+    if (!r.moved) return false;
+    selection.clear();
+    await refreshFacets();
+    reload(true);
+    const snap = r.snapshot || undefined;
+    toast(`${r.moved} video ${r.moved === 1 ? 'spostato' : 'spostati'} in ${where}${r.failed ? ` · ${r.failed} non riusciti` : ''}`, { label: 'Annulla', run: () => undoMove(snap) }, 30000);
+    return true;
+  } catch (e) { setJob('move', { error: (e as Error).message, finished: true }); return false; }
+}
+export async function undoMove(snapshot?: string) {
+  const u = await api.bridge().undoMove(snapshot);
+  toast(u.ok && u.restored ? `Rimessi a posto ${u.restored} video` : 'Non riesco ad annullare: ' + (u.error || 'i file non sono più lì'));
+  await refreshFacets();
+  reload(true);
+}
+
 export function askTrash(ids: number[]) {
   ui.menu = null;
   if (ids.length) ui.dialog = { kind: 'trash', ids };
@@ -57,21 +79,57 @@ export function askConvert(ids: number[]) {
 }
 
 // ─── performer e volti ───────────────────────────────────────────────────
-export function askFaces(ids: number[], filters?: Filters) {
+export function askAnalyze(ids: number[], filters?: Filters) {
   ui.menu = null;
-  ui.dialog = { kind: 'faces', ids: ids.map(Number), filters };
+  ui.dialog = { kind: 'analyze', ids: ids.map(Number), filters };
+}
+export function askOrganize(ids: number[], filters?: Filters, title?: string) {
+  ui.menu = null;
+  ui.dialog = { kind: 'organize', ids: ids.map(Number), filters: filters || (ids.length ? undefined : currentFilters()), title };
+}
+
+// Analisi completa: prima la scena (dà titolo e cast), poi i volti, alla fine le cartelle.
+export async function runAnalysis(o: { scope: Record<string, unknown>; scene: boolean; faces: Record<string, unknown> | null }) {
+  const scope = JSON.parse(JSON.stringify(o.scope));
+  const parts: string[] = [];
+  let ids: number[] = scope.ids || [];
+  try {
+    if (!ids.length) ids = await api.ids(scope.filters || {}, ui.sort);
+    if (o.scene) {
+      setJob('identify', { label: 'Scena e categoria', text: 'Avvio…', done: 0, total: 0, finished: false, error: undefined });
+      const r = await api.bridge().identify({ ids });
+      if (!r.ok) { setJob('identify', { error: r.error || 'analisi non riuscita', finished: true }); toast('Analisi non riuscita: ' + (r.error || '')); return; }
+      if (r.stopped) { setJob('identify', { text: 'Fermata', finished: true }); return; }
+      const known = r.items.filter(i => i.scene).length;
+      parts.push(known === 1 ? '1 scena riconosciuta' : `${known} scene riconosciute`);
+      if (r.categories) parts.push(`${r.categories} con una categoria proposta`);
+      if (r.stash?.disabled) parts.push('StashDB non disponibile: ' + r.stash.disabled);
+      setJob('identify', { text: parts.join(' · '), finished: true });
+      await refreshFacets();
+      reload(true);
+    }
+    if (o.faces) {
+      const t = await runFaces({ ids, ...o.faces }, true);
+      if (t == null) return;
+      parts.push(...t);
+    }
+    toast(parts.join(' · '), { label: 'Riorganizza nelle cartelle…', run: () => askOrganize(ids) }, 20000);
+  } catch (e) {
+    setJob('identify', { label: 'Scena e categoria', error: (e as Error).message, finished: true });
+  }
 }
 
 export function askWho(faceIds: number[], imgs: string[], candidates: Person[]) {
   ui.dialog = { kind: 'who', faceIds: faceIds.map(Number), imgs: [...imgs], candidates: JSON.parse(JSON.stringify(candidates)) };
 }
 
-export async function runFaces(o: Record<string, unknown>) {
+// quiet: il riepilogo lo mostra chi l'ha chiamata.
+export async function runFaces(o: Record<string, unknown>, quiet = false): Promise<string[] | null> {
   const label = o.mode === 'match' ? 'Confronto i volti' : 'Performer nei video';
   setJob('faces', { label, text: 'Avvio…', done: 0, total: 0, finished: false, error: undefined });
   try {
     const r = await api.bridge().facesRun(JSON.parse(JSON.stringify(o)));
-    if (!r.ok) { setJob('faces', { error: r.error || 'analisi non riuscita', finished: true }); toast('Analisi non riuscita: ' + (r.error || '')); return; }
+    if (!r.ok) { setJob('faces', { error: r.error || 'analisi non riuscita', finished: true }); toast('Analisi non riuscita: ' + (r.error || '')); return null; }
     const parts: string[] = [];
     if (r.videos) parts.push(`${r.videos} video analizzati, ${r.named} con almeno un nome`);
     if (r.changed) parts.push(`${r.changed} video aggiornati`);
@@ -84,9 +142,11 @@ export async function runFaces(o: Record<string, unknown>) {
     ui.facesRev++;
     await refreshFacets();
     reload(true);
-    toast(parts.join(' · '), ui.view === 'faces' ? undefined : { label: 'Rivedi i volti', run: () => { ui.detailId = null; ui.view = 'faces'; } }, 15000);
+    if (!quiet) toast(parts.join(' · '), ui.view === 'faces' ? undefined : { label: 'Rivedi i volti', run: () => { ui.detailId = null; ui.view = 'faces'; } }, 15000);
+    return parts;
   } catch (e) {
     setJob('faces', { error: (e as Error).message, finished: true });
+    return null;
   }
 }
 

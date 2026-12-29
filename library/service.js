@@ -203,11 +203,108 @@ function hiddenFolders() {
 }
 
 // ─── sorgenti ──────────────────────────────────────────────────────────
+// ─── analisi continua ──────────────────────────────────────────────────
+// Per ogni cartella: attiva o no, e fin dove può spostare da sola i video nuovi
+// ('certain' solo i riconoscimenti sicuri, 'probable' anche i probabili, 'no' mai).
+const AUTO_DEFAULT = { on: true, move: 'certain', faces: true };
+const metaGet = (key, def) => { const r = db.prepare('SELECT value FROM meta WHERE key = ?').get(key); return r ? jparse(r.value, def) : def; };
+const metaSet = (key, v) => db.prepare('INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)').run(key, JSON.stringify(v));
+function autoOf(sourceId) { return { ...AUTO_DEFAULT, ...(metaGet('auto', {})[sourceId] || {}) }; }
+function autoSet({ sourceId, ...patch }) {
+  const all = metaGet('auto', {});
+  const next = { ...autoOf(sourceId) };
+  for (const k of ['on', 'faces']) if (typeof patch[k] === 'boolean') next[k] = patch[k];
+  if (['certain', 'probable', 'no'].includes(patch.move)) next.move = patch.move;
+  all[sourceId] = next;
+  metaSet('auto', all);
+  // Spenta: quello che era in attesa non riparte da solo quando si riaccende.
+  if (!next.on) db.prepare("UPDATE files SET stages = json_remove(stages, '$.auto') WHERE source_id = ? AND json_extract(stages, '$.auto') = 0").run(sourceId);
+  emit('changed', { reason: 'auto' });
+  return next;
+}
+function autoPending() {
+  const on = new Map(listSources().filter(s => s.auto.on).map(s => [s.id, s]));
+  return db.prepare("SELECT id, path, name, size, mtime, source_id, duration FROM files WHERE missing = 0 AND hidden = 0 AND json_extract(stages, '$.auto') = 0 ORDER BY added_at, id LIMIT 2000").all()
+    .filter(f => on.has(f.source_id)).map(f => ({ ...f, auto: on.get(f.source_id).auto }));
+}
+// Chiude un gruppo di file esaminati e tiene il registro di cosa è successo.
+function autoDone({ ids: list, log }) {
+  tx(() => { for (const id of list || []) setStage(id, 'auto', now()); });
+  if (log && log.length) metaSet('autoLog', [...log, ...metaGet('autoLog', [])].slice(0, 300));
+  return { ok: true };
+}
+function autoLog() {
+  const log = metaGet('autoLog', []);
+  const cur = db.prepare('SELECT path, missing FROM files WHERE id = ?');
+  return { log: log.map(l => { const f = cur.get(l.id); return { ...l, path: f && !f.missing ? f.path : null }; }), waiting: autoPending().length };
+}
+// Annullato lo spostamento: il registro lo dice, e il video non viene rispostato da solo.
+function autoUndone({ snapshot }) {
+  metaSet('autoLog', metaGet('autoLog', []).map(l => (l.snapshot === snapshot ? { ...l, snapshot: null, undone: true } : l)));
+  return { ok: true };
+}
+
+// ─── analisi della scena: cosa serve a library_organizer.py e cosa ne torna ───
+function identifyInput({ ids: want, filters }) {
+  const list = want && want.length ? want.map(Number) : ids({ filters: filters || {} });
+  const get = db.prepare('SELECT id, path, source_id, unsorted FROM files WHERE id = ? AND missing = 0');
+  const cast = db.prepare(`SELECT p.stash_id, p.name, p.gender, p.aliases, fp.source, fp.conf FROM file_performers fp JOIN performers p ON p.id = fp.performer_id
+      WHERE fp.file_id = ? AND fp.source IN ('face','user')`);
+  const no = db.prepare("SELECT DISTINCT p.id, p.stash_id, p.name FROM labels l JOIN performers p ON p.id = CAST(l.value AS INTEGER) WHERE l.file_id = ? AND l.kind = 'performer' AND l.verdict = 0");
+  const by = new Map(listSources().map(s => [s.id, { sourceId: s.id, name: s.name, root: s.path, roles: s.roles, files: [], people: {}, rejected: {} }]));
+  for (const id of list) {
+    const f = get.get(id);
+    const s = f && by.get(f.source_id);
+    if (!s) continue;
+    s.files.push({ id: f.id, path: f.path });
+    const people = cast.all(id).map(p => ({ id: p.stash_id, name: p.name, gender: p.gender, aliases: jparse(p.aliases, []), conf: p.source === 'user' ? 'certain' : 'probable' }));
+    if (people.length) s.people[f.path] = people;
+    const out = no.all(id).filter(p => rejected(id, p.id)).map(p => ({ id: p.stash_id, name: p.name }));
+    if (out.length) s.rejected[f.path] = out;
+  }
+  return [...by.values()].filter(s => s.files.length);
+}
+function identifyIngest({ items }) {
+  const n = { scenes: 0, people: 0, categories: 0 };
+  const put = db.prepare("INSERT INTO file_performers(file_id, performer_id, source, conf, score) VALUES(?,?,'name','certain',1) ON CONFLICT(file_id, performer_id) DO NOTHING");
+  const cat = db.prepare('SELECT id FROM categories WHERE name = ?');
+  const own = db.prepare("SELECT 1 FROM file_categories WHERE file_id = ? AND kind = 'primary' AND source IN ('folder','user')");
+  const drop = db.prepare("DELETE FROM file_categories WHERE file_id = ? AND source NOT IN ('folder','user')");
+  const add = db.prepare("INSERT OR REPLACE INTO file_categories(file_id, category_id, kind, conf, score, source, reason) VALUES(?,?,'primary',?,?,'model',?)");
+  const has = db.prepare('SELECT scene_id FROM files WHERE id = ? AND missing = 0');
+  const done = [];
+  tx(() => {
+    for (const it of items || []) {
+      const f = has.get(it.id);
+      if (!f) continue;
+      done.push(it.id);
+      if (it.phash || it.duration) db.prepare('UPDATE files SET phash = COALESCE(phash, ?), duration = COALESCE(duration, ?) WHERE id = ?').run(it.phash || null, it.duration || null, it.id);
+      if (it.stash && it.stash.id) { if (f.scene_id !== it.stash.id) n.scenes++; setScene(it.id, it.stash, it.sceneSource, 'certain'); }
+      // Nomi letti nel file: entrano solo quelli sicuri, come per i volti.
+      for (const p of it.cast || []) {
+        if (p.conf !== 'certain' || !p.name || !['filename', 'stashdb-name', 'name'].includes(p.source)) continue;
+        const pid = upsertStashPerformer(p);
+        if (!rejected(it.id, pid) && put.run(it.id, pid).changes) n.people++;
+      }
+      const c = it.category;
+      if (c && c.source !== 'folder' && !own.get(it.id)) {
+        const row = cat.get(c.name);
+        drop.run(it.id);
+        if (row) { add.run(it.id, row.id, c.conf, c.margin ?? c.visual ?? null, it.catReason || null); n.categories++; }
+      }
+      setStage(it.id, 'identify', now());
+    }
+  });
+  refreshFts(done);
+  if (n.scenes) markDuplicates();
+  return n;
+}
+
 function listSources() {
   return db.prepare(`SELECT s.id, s.path, s.name, s.roles, s.added_at, s.last_scan,
       (SELECT COUNT(*) FROM files f WHERE f.source_id = s.id AND f.missing = 0) AS files,
       (SELECT COUNT(*) FROM files f WHERE f.source_id = s.id AND f.missing = 0 AND f.hidden = 0) AS visible
-    FROM sources s ORDER BY s.name COLLATE NOCASE`).all().map(s => ({ ...s, roles: jparse(s.roles, {}) }));
+    FROM sources s ORDER BY s.name COLLATE NOCASE`).all().map(s => ({ ...s, roles: jparse(s.roles, {}), auto: autoOf(s.id) }));
 }
 function addSource({ path: p, roles }) {
   const abs = path.resolve(String(p || ''));
@@ -329,7 +426,10 @@ async function scanSource(src, progress) {
     const upd = db.prepare(`UPDATE files SET path=?, source_id=?, rel=?, folder=?, name=?, ext=?, size=?, mtime=?, oshash=?,
         role=?, ctx_category=?, perf_folder=?, unsorted=?, seen_at=?, missing=0 WHERE id=?`);
     const ins = db.prepare(`INSERT INTO files(path, source_id, rel, folder, name, ext, size, mtime, oshash, role, ctx_category,
-        perf_folder, unsorted, added_at, seen_at, missing) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`);
+        perf_folder, unsorted, added_at, seen_at, stages, missing) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`);
+    // La prima lettura di una cartella non mette in coda niente: "nuovo" è ciò che arriva dopo.
+    const stages = src.last_scan && autoOf(src.id).on ? '{"auto":0}' : '{}';
+    const changed = db.prepare("UPDATE files SET thumb = 0, duration = NULL, width = NULL, height = NULL, stages = json_remove(stages, '$.probe') WHERE id = ?");
     const touch = db.prepare('UPDATE files SET role=?, ctx_category=?, perf_folder=?, unsorted=?, seen_at=?, missing=0 WHERE id=?');
 
     for (const f of files) {
@@ -341,6 +441,8 @@ async function scanSource(src, progress) {
       if (ex) {
         upd.run(f.path, src.id, f.rel, f.dir, f.name, path.extname(f.name).toLowerCase(), f.size, f.mtime, f.oshash,
           ...vals, t, ex.id);
+        // Contenuto diverso (uno scaricamento finito): anteprima e durata vanno rilette.
+        if (ex.oshash !== f.oshash) changed.run(ex.id);
         touched.push(ex.id); stats.unchanged++; continue;
       }
       let movedFrom = null;
@@ -361,7 +463,7 @@ async function scanSource(src, progress) {
         existing.delete(movedFrom.path);
       } else {
         const r = ins.run(f.path, src.id, f.rel, f.dir, f.name, path.extname(f.name).toLowerCase(), f.size, f.mtime,
-          f.oshash, ...vals, Math.min(t, Math.floor(f.birth || f.mtime || t)), t);
+          f.oshash, ...vals, Math.min(t, Math.floor(f.birth || f.mtime || t)), t, stages);
         touched.push(Number(r.lastInsertRowid)); stats.added++;
       }
     }
@@ -469,10 +571,17 @@ function setScene(fileId, sc, source, conf) {
   for (const p of sc.performers || []) {
     if (!p.name) continue;
     const pid = upsertStashPerformer(p);
+    if (rejected(fileId, pid)) continue;
     db.prepare(`INSERT INTO file_performers(file_id, performer_id, source, conf, score) VALUES(?,?,?,?,1)
         ON CONFLICT(file_id, performer_id) DO UPDATE SET source = CASE WHEN file_performers.source = 'folder' THEN file_performers.source ELSE excluded.source END`)
       .run(fileId, pid, source, conf);
   }
+}
+
+// L'ultima parola dell'utente su un performer in un video: vero se lo ha escluso.
+function rejected(fileId, pid) {
+  const r = db.prepare("SELECT verdict FROM labels WHERE file_id = ? AND kind = 'performer' AND value = ? ORDER BY id DESC LIMIT 1").get(fileId, String(pid));
+  return !!r && r.verdict === 0;
 }
 
 function upsertStashPerformer(p) {
@@ -584,8 +693,13 @@ const SORTS = {
   added: 'f.added_at', name: 'f.name COLLATE NOCASE', duration: 'f.duration', size: 'f.size',
   played: 'f.last_played', plays: 'f.play_count', resolution: 'f.height', date: 'f.release_date',
   folder: 'f.folder COLLATE NOCASE', studio: 'f.studio COLLATE NOCASE', title: 'COALESCE(f.title, f.name) COLLATE NOCASE',
-  random: 'RANDOM()',
+  random: null,
 };
+// "Casuale" ha un seme: pagine diverse della stessa vista devono seguire lo stesso ordine.
+function sortSql(sort) {
+  if (sort.by === 'random') { const s = 100003 + (Math.abs(+sort.seed | 0) % 899000); return `((f.id + 17) * ${s}) % 1000003`; }
+  return SORTS[sort.by] || SORTS.added;
+}
 const TOP_FOLDER = "CASE WHEN instr(f.folder, '\\') > 0 THEN substr(f.folder, 1, instr(f.folder, '\\') - 1) ELSE f.folder END";
 const RES_BUCKET = "CASE WHEN f.height >= 2000 THEN '4k' WHEN f.height >= 1000 THEN '1080' WHEN f.height >= 700 THEN '720' WHEN f.height > 0 THEN 'sd' ELSE 'unknown' END";
 const DUR_BUCKET = "CASE WHEN f.duration IS NULL THEN 'unknown' WHEN f.duration < 600 THEN 'lt10' WHEN f.duration < 1800 THEN '10to30' WHEN f.duration < 3600 THEN '30to60' ELSE 'gt60' END";
@@ -669,7 +783,7 @@ function enrich(rows) {
 function query({ filters = {}, sort = {}, offset = 0, limit = 100 } = {}) {
   const { where, params } = buildWhere(filters);
   const total = db.prepare(`SELECT COUNT(*) n FROM files f WHERE ${where}`).get(...params).n;
-  const by = SORTS[sort.by] || SORTS.added;
+  const by = sortSql(sort);
   const dir = sort.dir === 'asc' ? 'ASC' : 'DESC';
   const lim = Math.max(1, Math.min(PAGE_MAX, limit | 0));
   const rows = db.prepare(`SELECT f.id, f.oshash, f.path, f.name, f.folder, f.size, f.duration, f.width, f.height,
@@ -768,7 +882,7 @@ function filterOptions() {
 
 function ids({ filters = {}, sort = {} } = {}) {
   const { where, params } = buildWhere(filters);
-  const by = SORTS[sort.by] || SORTS.added;
+  const by = sortSql(sort);
   return db.prepare(`SELECT f.id FROM files f WHERE ${where} ORDER BY ${by} ${sort.dir === 'asc' ? 'ASC' : 'DESC'} NULLS LAST, f.id DESC`)
     .all(...params).map(r => r.id);
 }
@@ -1144,6 +1258,22 @@ async function makeSprite({ id }) {
   if (r.code === 0 && fs.existsSync(tmp)) { fs.renameSync(tmp, out); return { ok: true, frames: n }; }
   try { fs.unlinkSync(tmp); } catch (_) {}
   return { ok: false };
+}
+
+// Fotogramma grande per le anteprime ingrandite al massimo dello zoom.
+async function makeBigThumb({ id }) {
+  const f = db.prepare('SELECT path, oshash, duration FROM files WHERE id = ?').get(id);
+  if (!f || !f.oshash) return { ok: false };
+  const out = path.join(cfg.thumbsDir, f.oshash.slice(0, 2), f.oshash + '_l.jpg');
+  if (fs.existsSync(out)) return { ok: true };
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const at = f.duration ? Math.max(1, Math.min(f.duration * 0.2, f.duration - 1)) : 5;
+  const tmp = out + '.tmp.jpg';
+  await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-ss', at.toFixed(2), '-i', f.path, '-frames:v', '1',
+    '-vf', "scale='min(1600,iw)':-2", '-q:v', '4', '-y', tmp]);
+  if (!fs.existsSync(tmp)) return { ok: false };
+  fs.renameSync(tmp, out);
+  return { ok: true };
 }
 
 // Dove si può spostare: per ogni cartella della Libreria, le sue tipologie
@@ -1533,8 +1663,10 @@ const METHODS = {
   ...faces.METHODS,
   workList,
   trainingSet,
+  autoSet, autoPending, autoDone, autoLog, autoUndone, identifyInput, identifyIngest,
   thumbs: requestThumbs,
   sprite: makeSprite,
+  bigThumb: makeBigThumb,
   thumbPath: ({ oshash: h, sprite }) => ({ path: h ? path.join(cfg.thumbsDir, h.slice(0, 2), h + (sprite ? '_s16' : '') + '.jpg') : null }),
 };
 

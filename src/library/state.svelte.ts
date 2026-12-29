@@ -14,13 +14,20 @@ export type Dialog =
   | { kind: 'trash'; ids: number[] }
   | { kind: 'rename'; ids: number[]; scope?: 'ids' | 'folder' | 'view' | 'all'; sourceId?: number; folder?: string }
   | { kind: 'convert'; ids: number[] }
-  | { kind: 'faces'; ids: number[]; filters?: Filters }
+  | { kind: 'analyze'; ids: number[]; filters?: Filters }
+  | { kind: 'organize'; ids: number[]; filters?: Filters; title?: string }
+  | { kind: 'auto' }
   | { kind: 'who'; faceIds: number[]; imgs: string[]; candidates: api.Person[] };
 
 export interface Menu { x: number; y: number; ids: number[]; id: number }
 
+export interface FolderMenu { x: number; y: number; sourceId: number; folder: string; path: string }
+
 export interface Job { id: string; label: string; text?: string; done?: number; total?: number; finished?: boolean; error?: string }
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void }; ttl: number }
+
+export const ZOOM_MIN = 36, ZOOM_MAX = 1600;
+export function clampZoom(z: number) { return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z))); }
 
 const SAVED_KEY = 'maniac.library.ui';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '{}'); } catch { return {}; } })();
@@ -29,7 +36,8 @@ export const ui = $state({
   open: false,
   tv: !!saved.tv,
   view: (saved.view || 'grid') as View,
-  size: (saved.size || 'm') as 's' | 'm' | 'l',
+  // Larghezza voluta di un'anteprima: da qui nasce il numero di colonne (mosaico … una sola).
+  zoom: clampZoom(+saved.zoom || ({ s: 180, m: 250, l: 340 } as Record<string, number>)[saved.size] || 250),
   filters: {} as Filters,
   sort: (saved.sort || { by: 'added', dir: 'desc' }) as Sort,
   q: '',
@@ -48,6 +56,7 @@ export const ui = $state({
   error: '',
   selectMode: false,
   menu: null as Menu | null,
+  folderMenu: null as FolderMenu | null,
   groupBy: (saved.groupBy || 'none') as GroupBy,
   showFilters: false,
 });
@@ -65,7 +74,7 @@ export function rememberRows(rows: FileRow[]) {
 export const selection = new SvelteSet<number>();
 
 export function persistUi() {
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify({ tv: ui.tv, view: ui.view, size: ui.size, sort: ui.sort, groupBy: ui.groupBy })); } catch {}
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify({ tv: ui.tv, view: ui.view, zoom: ui.zoom, sort: ui.sort, groupBy: ui.groupBy })); } catch {}
 }
 
 // ─── pagine dei risultati (fuori dallo stato reattivo: possono essere decine di migliaia) ───
@@ -144,7 +153,8 @@ export function setFilters(f: Filters) {
 }
 
 export function setSort(by: string, dir?: 'asc' | 'desc') {
-  ui.sort = { by, dir: dir || (by === 'name' ? 'asc' : 'desc') };
+  // L'ordine casuale ha un seme: resta lo stesso mentre si scorre e si seleziona.
+  ui.sort = { by, dir: dir || (by === 'name' ? 'asc' : 'desc'), ...(by === 'random' ? { seed: 1 + Math.floor(Math.random() * 999999) } : {}) };
   persistUi();
   reload();
 }
@@ -176,6 +186,17 @@ export async function selectedIds(): Promise<number[]> {
   return [...selection];
 }
 
+// Tutti gli id nell'ordine mostrato: la selezione trascinata non dipende dalle pagine caricate.
+let orderGen = -1;
+let order: number[] = [];
+export async function orderedIds(): Promise<number[]> {
+  if (orderGen === generation) return order;
+  const g = generation;
+  const list = await api.ids(currentFilters(), ui.sort);
+  if (g === generation) { order = list; orderGen = g; }
+  return list;
+}
+
 export async function selectAll() {
   const all = await api.ids(currentFilters(), ui.sort);
   selection.clear();
@@ -184,6 +205,6 @@ export async function selectAll() {
 
 export async function selectRange(fromIndex: number, toIndex: number) {
   const a = Math.min(fromIndex, toIndex), b = Math.max(fromIndex, toIndex);
-  await ensureRange(a, b);
-  for (let i = a; i <= b; i++) { const r = rowAt(i); if (r) selection.add(r.id); }
+  const list = await orderedIds();
+  for (let i = a; i <= b && i < list.length; i++) selection.add(list[i]);
 }

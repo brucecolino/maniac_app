@@ -93,6 +93,16 @@ Everything is a single HTML file with one `<script>` block (~9k lines of JS).
 - Convert (`library:convert`): one file at a time, remux when H.264 + AAC/MP3, else `h264_amf` with `libx264` fallback, output to `*.maniac-conv.part` then renamed; `convertDone` keeps the same row (performers, categories, tags) when the original went to the trash.
 - Hidden folders: list in `meta.hiddenFolders`, materialised in `files.hidden` by `applyHidden()` after scans, relocations and conversions. `buildWhere` excludes them unless the filter targets that folder or passes explicit `ids`.
 - Extra instances (2-4) share the catalog but don't watch folders (`extraInstance`).
+- Grid (`Grid.svelte`): one continuous `ui.zoom` (cell width, log slider), `GAP` 3 px everywhere, integer-pixel cells, plain images below `TILE`. `zoomTo` keeps the item under the pointer for the whole gesture (`hold`). In select mode a drag paints the range and going back restores the previous state; auto-scroll is time-based.
+- Analyze/Organizer have no title bar entry: the Library's "Strumenti" menu opens the old panels and wizards through `openTool()` in `api.ts`. `openPanel('ai')` / `openPanel('organizer')` still work and must stay.
+
+### Analyze, reorganize, continuous analysis (Library)
+
+- `library/identify-job.js` runs `library_organizer.py analyze` with `files` (only those videos are examined, the rest of the library is just training data), `people` (catalog performers: user = `certain`, faces = `probable`) and `rejected`. With `files` set, StashDB is asked only about the chosen videos and cached answers of any age serve the others.
+- `OrganizeDialog.svelte` shows the plan and moves through `moveOps` → `library:move` (undo snapshot). Rules are shared with the wizard (`S.libOrgCfg`).
+- `library/auto.js`: a file inserted after the source's first scan gets `stages.auto = 0`; once unchanged for 60 s (`MANIAC_AUTO_QUIET_MS` in tests) and without zero-filled blocks (unfinished torrents) it is identified, faces are searched if the models are present, and it is moved only if it is unsorted, not a duplicate and at least as confident as `meta.auto[sourceId].move` (default `certain`). Files that were already in the catalog are never queued. Log in `meta.autoLog`. Primary instance only.
+- Face-only matches stay `probable`: on 50 held-out videos they gave 24 right folders, 1 wrong, 25 no answer.
+- **Never run a test profile on a copy of a real catalog with continuous analysis on**: it points at the real folders and moves files. Set `meta.auto` to `{"on":false}` for every source first.
 
 ### Performers from the videos (Library)
 
@@ -162,7 +172,7 @@ Override-driven: every dark surface needs an explicit `[data-theme="light"] .sel
 
 ### Narrow windows (Windows snap layouts)
 
-- `minWidth` is 400: anything larger than a snap zone makes Windows push the window off-screen and the window controls disappear. The full title bar needs ~1075 px, so `_tbFit()` moves the items that don't fit into `#tbMore` (last ones first) and always keeps `.wctrl` plus a draggable strip. A new title bar item only has to be a `.mb` child of `.tb`. The Library uses media queries (1100 px: detail over the grid; 760 px: folder list behind the "Cartelle" button).
+- `minWidth` is 400: anything larger than a snap zone makes Windows push the window off-screen and the window controls disappear. The full title bar needs ~1075 px, so `_tbFit()` moves the items that don't fit into `#tbMore` (last ones first) and always keeps `.wctrl` plus a draggable strip. A new title bar item only has to be a `.mb` child of `.tb`. The side panel is never narrower than `SP_MIN` (460 px, or the window if smaller), so rows inside it must wrap instead of overflowing. The Library uses media queries (1100 px: detail over the grid; 760 px: folder list behind the "Cartelle" button).
 
 ### Maniac Vision
 

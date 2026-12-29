@@ -9,6 +9,8 @@ const { app, ipcMain, protocol, net, utilityProcess, dialog, shell } = require('
 
 const createFaces = require('./faces');
 const createFacesJob = require('./faces-job');
+const createIdentifyJob = require('./identify-job');
+const createAuto = require('./auto');
 
 const SCHEME = 'maniac-thumb';
 
@@ -21,7 +23,7 @@ function registerSchemes() {
 
 // Metodi del servizio che il renderer può chiamare direttamente.
 const PUBLIC = new Set(['sources.list', 'sources.remove', 'sources.setRoles', 'scan', 'query', 'ids', 'facets',
-  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'renamePlan', 'folderList', 'convertInfo', 'setHidden', 'hiddenFolders', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'feedback', 'importLegacy', ...createFaces({}).PUBLIC]);
+  'file', 'performer', 'favorite', 'destinations', 'groups', 'filterOptions', 'renamePlan', 'folderList', 'convertInfo', 'setHidden', 'hiddenFolders', 'tags.add', 'tags.remove', 'played', 'thumbs', 'sprite', 'bigThumb', 'feedback', 'importLegacy', 'autoSet', 'autoLog', ...createFaces({}).PUBLIC]);
 
 function setup(opts) {
   const { getWindow, resBase, streamWorker, snapshotsDir, writeJsonTemp } = opts;
@@ -91,19 +93,20 @@ function setup(opts) {
     }
     const m = /^\/([0-9a-f]{16})\.jpg$/.exec(u.pathname);
     if (!m) return new Response('', { status: 404 });
-    const file = path.join(thumbsDir, m[1].slice(0, 2), m[1] + (u.hostname === 's' ? '_s16' : '') + '.jpg');
+    const file = path.join(thumbsDir, m[1].slice(0, 2), m[1] + ({ s: '_s16', l: '_l' }[u.hostname] || '') + '.jpg');
     if (!fs.existsSync(file)) return new Response('', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
 
-  // ── sorveglianza cartelle: aggiorna solo il catalogo, non analizza ───
+  // ── sorveglianza cartelle: aggiorna il catalogo; ai file nuovi pensa auto.js ───
   const watchers = new Map();
   const rescanTimers = new Map();
   function scheduleRescan(sourceId) {
     clearTimeout(rescanTimers.get(sourceId));
     rescanTimers.set(sourceId, setTimeout(() => {
       rescanTimers.delete(sourceId);
-      call('scan', { sourceId }).catch(() => {});
+      // Se c'è già una scansione in corso si riprova: il cambiamento non va perso.
+      call('scan', { sourceId }).catch((e) => { if (/in corso/.test(e.message)) scheduleRescan(sourceId); });
     }, 8000));
   }
   async function refreshWatchers() {
@@ -187,23 +190,27 @@ function setup(opts) {
     return r.canceled ? null : r.filePaths[0];
   });
 
-  // ops: [{from, to}] già decisi e confermati nell'anteprima.
-  ipcMain.handle('library:move', async (_e, { ops } = {}) => {
+  // ops: [{from, to}] già decisi (e confermati nell'anteprima, o sicuri per l'analisi continua).
+  async function moveFiles(ops) {
     const list = (ops || []).filter(o => o && o.from && o.to && o.from !== o.to);
     if (!list.length) return { ok: false, error: 'niente da spostare' };
     const jobId = 'lib_mv_' + Date.now();
     const fp = writeJsonTemp('lib-ops', list);
+    let pairs = [];
     try {
       const r = await runOrganizer(['execute', '--ops-json', fp, '--snapshots-dir', snapshotsDir()], jobId);
       if (r.snapshot) {
         const moved = readSnapshot(r.snapshot);
+        pairs = moved.map(m => ({ from: m.from, to: m.to }));
         if (moved.length) await call('relocate', { moves: moved });
+        if (pairs.length) send('library:event', { event: 'moved', data: { pairs } });
         lastMoves.push(r.snapshot);
         if (lastMoves.length > 20) lastMoves.shift();
       }
-      return { ok: !!r.ok, moved: r.moved || 0, failed: r.failed || 0, snapshot: r.snapshot || null };
+      return { ok: !!r.ok, moved: r.moved || 0, failed: r.failed || 0, snapshot: r.snapshot || null, pairs, error: r.error };
     } finally { try { fs.unlinkSync(fp); } catch (_) {} }
-  });
+  }
+  ipcMain.handle('library:move', (_e, { ops } = {}) => moveFiles(ops));
 
   ipcMain.handle('library:undoMove', async (_e, snapshot) => {
     const snap = snapshot || lastMoves[lastMoves.length - 1];
@@ -213,7 +220,11 @@ function setup(opts) {
     const todo = ops.filter(o => fs.existsSync(o.to) && !fs.existsSync(o.from));
     const r = await runOrganizer(['restore', '--snapshot', snap], 'lib_undo_' + Date.now());
     const back = todo.filter(o => fs.existsSync(o.from) && !fs.existsSync(o.to)).map(o => ({ from: o.to, to: o.from }));
-    if (back.length) await call('relocate', { moves: back });
+    if (back.length) {
+      await call('relocate', { moves: back });
+      await call('autoUndone', { snapshot: snap });
+      send('library:event', { event: 'moved', data: { pairs: back } });
+    }
     const i = lastMoves.indexOf(snap); if (i >= 0) lastMoves.splice(i, 1);
     return { ok: !!r.ok, restored: back.length, error: !back.length && ops.length ? 'i file non sono più dove li avevo messi' : undefined };
   });
@@ -342,6 +353,30 @@ function setup(opts) {
   ipcMain.handle('library:facesRun', (_e, o) => facesJob.run(o || {}));
   ipcMain.handle('library:facesCancel', () => facesJob.cancel());
 
+  // ── scena, categoria e cartella giusta dei video scelti ──────────────
+  const identifyJob = createIdentifyJob({
+    call, send, spawnWorker: opts.spawnWorker, writeJsonTemp, ffmpeg, readConfig: opts.readConfig,
+    unlink: (f) => fs.unlink(f, () => {}), cachePath: path.join(app.getPath('userData'), 'library_organizer.sqlite'),
+  });
+  ipcMain.handle('library:identify', (_e, o) => identifyJob.run(o || {}));
+  ipcMain.handle('library:identifyCancel', () => identifyJob.cancel());
+
+  // ── analisi continua (solo nella prima istanza di Maniac) ────────────
+  const auto = opts.extraInstance ? null : createAuto({
+    call, send, identify: identifyJob, faces: facesJob, move: moveFiles, rescan: scheduleRescan,
+    quietMs: +process.env.MANIAC_AUTO_QUIET_MS || undefined,
+  });
+  // Dopo ogni scansione guarda se è arrivato qualcosa di nuovo.
+  if (auto) listeners.add((m) => { if (m.event === 'scan' && m.data.phase === 'done') auto.kick(); });
+  // Ciò che è arrivato a Maniac chiuso: una scansione delle cartelle seguite, poco dopo l'avvio.
+  async function catchUp() {
+    if (!auto) return;
+    auto.kick(5000);
+    for (const s of await call('sources.list', {})) {
+      if (s.auto.on && s.last_scan && fs.existsSync(s.path)) await call('scan', { sourceId: s.id }).catch(() => {});
+    }
+  }
+
   ipcMain.handle('library:cancelMove', () => {
     for (const p of moveJobs.values()) { try { p.kill(); } catch (_) {} }
     return { ok: true };
@@ -350,11 +385,12 @@ function setup(opts) {
   app.on('before-quit', () => {
     for (const w of watchers.values()) { try { w.close(); } catch (_) {} }
     facesJob.cancel();
+    identifyJob.cancel();
+    if (auto) auto.stop();
     try { child && child.kill(); } catch (_) {}
   });
 
-  // Il servizio parte subito ma senza scansioni: le fa solo l'utente o la sorveglianza.
-  start().then(refreshWatchers).catch((e) => console.error('[library] avvio fallito:', e.message));
+  start().then(refreshWatchers).then(() => { setTimeout(() => catchUp().catch(() => {}), 20000); }).catch((e) => console.error('[library] avvio fallito:', e.message));
 
   return { call, onEvent: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
 }

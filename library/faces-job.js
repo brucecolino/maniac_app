@@ -96,5 +96,5 @@ module.exports = function createFacesJob({ call, send, spawnWorker, writeJsonTem
     return { ok: true };
   }
 
-  return { check, run, cancel };
+  return { check, run, cancel, running: () => !!job };
 };
